@@ -15,16 +15,12 @@ import DialogActions from '@mui/material/DialogActions';
 import { Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import StatusChip from './StatusChip';
+import { formatDate } from '@/lib/formatDate';
 import type { GroveResponse } from '@/types/orchard';
 
 interface GroveCardProps {
   grove: GroveResponse;
   onDelete: (id: string) => Promise<void>;
-}
-
-function formatDate(iso: string | null): string {
-  if (!iso) return 'Never';
-  return new Date(iso).toLocaleString();
 }
 
 export default function GroveCard({ grove, onDelete }: GroveCardProps) {
