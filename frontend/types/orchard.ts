@@ -52,6 +52,20 @@ export interface GroveResponse {
   fruits: FruitInfo[];
   plantedAt: string;
   lastAccessedAt: string | null;
+  missingSecrets?: SecretWarning[];
+}
+
+export interface SecretResponse {
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+  rotatedAt: string;
+}
+
+export interface SecretWarning {
+  name: string;
+  description: string | null;
+  documentationUrl: string | null;
 }
 
 export interface CultivatorResponse {

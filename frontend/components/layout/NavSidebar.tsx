@@ -7,7 +7,8 @@ import ListItemButton from '@mui/material/ListItemButton';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
 import Toolbar from '@mui/material/Toolbar';
-import { TreePine, Sprout, Hexagon } from 'lucide-react';
+import Tooltip from '@mui/material/Tooltip';
+import { TreePine, Sprout, Hexagon, Vault } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { DRAWER_WIDTH } from './TopBar';
@@ -16,6 +17,7 @@ const NAV_ITEMS = [
   { label: 'Groves', href: '/groves', icon: <TreePine /> },
   { label: 'Nursery', href: '/nursery', icon: <Sprout /> },
   { label: 'Apiary', href: '/apiary', icon: <Hexagon /> },
+  { label: 'Knothole', href: '/secrets', icon: <Vault />, tooltip: 'Secrets' },
 ];
 
 export default function NavSidebar() {
@@ -34,14 +36,16 @@ export default function NavSidebar() {
       <List>
         {NAV_ITEMS.map((item) => (
           <ListItem key={item.href} disablePadding>
-            <ListItemButton
-              component={Link}
-              href={item.href}
-              selected={pathname.startsWith(item.href)}
-            >
-              <ListItemIcon>{item.icon}</ListItemIcon>
-              <ListItemText primary={item.label} />
-            </ListItemButton>
+            <Tooltip title={item.tooltip ?? ''} placement="right" describeChild>
+              <ListItemButton
+                component={Link}
+                href={item.href}
+                selected={pathname.startsWith(item.href)}
+              >
+                <ListItemIcon>{item.icon}</ListItemIcon>
+                <ListItemText primary={item.label} />
+              </ListItemButton>
+            </Tooltip>
           </ListItem>
         ))}
       </List>

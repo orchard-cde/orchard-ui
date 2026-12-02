@@ -15,6 +15,7 @@ import CommonButton from '@/components/common/Button';
 import BeeCard from '@/components/bees/BeeCard';
 import AttachBeeDialog from '@/components/bees/AttachBeeDialog';
 import GroveStateStepper from '@/components/groves/GroveStateStepper';
+import MissingSecretsPanel from '@/components/groves/MissingSecretsPanel';
 import SshConfigBlock from '@/components/groves/SshConfigBlock';
 import StatusChip from '@/components/groves/StatusChip';
 import { getGrove, getSshConfig, stopGrove } from '@/lib/api/groves';
@@ -205,6 +206,7 @@ export default function GroveDetailView() {
       {sseError && <ErrorAlert message={sseError} />}
 
       <GroveStateStepper currentState={currentState} connecting={connecting} />
+      <MissingSecretsPanel warnings={grove.missingSecrets} />
 
       {isFlourishing && (
         <>

@@ -77,6 +77,7 @@ const mockGrove: GroveResponse = {
   fruits: [],
   plantedAt: '2024-06-01T00:00:00Z',
   lastAccessedAt: null,
+  missingSecrets: [],
 };
 
 const buzzingBee = {
@@ -127,6 +128,25 @@ test('a ROOTED VM plot drives the ssh-config fetch, size chips and host line', a
   expect(screen.getByText('4 GB RAM')).toBeInTheDocument();
   expect(screen.getByText('50 GB disk')).toBeInTheDocument();
   expect(screen.getByText('10.0.0.1:22')).toBeInTheDocument();
+  expect(screen.queryByText('Missing secrets')).toBeNull();
+});
+
+test('shows the missing-secrets panel when the grove reports any', async () => {
+  (getGrove as jest.Mock).mockResolvedValue({
+    ...mockGrove,
+    missingSecrets: [{ name: 'NPM_TOKEN', description: 'Read token', documentationUrl: 'https://example.com/t' }],
+  });
+  render(<GroveDetailView />);
+  expect(await screen.findByText('Missing secrets')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Manage secrets' })).toHaveAttribute('href', '/secrets');
+});
+
+test('renders no panel when missingSecrets is undefined', async () => {
+  const { missingSecrets: _omit, ...older } = mockGrove;
+  (getGrove as jest.Mock).mockResolvedValue(older);
+  render(<GroveDetailView />);
+  await screen.findByText(mockGrove.name);
+  expect(screen.queryByText('Missing secrets')).toBeNull();
 });
 
 test('a GROWING grove does not fetch ssh-config even when its VM has a host', async () => {
