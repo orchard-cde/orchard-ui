@@ -17,7 +17,8 @@ import LoadingSpinner from '@/components/common/LoadingSpinner';
 import SecretDialog from '@/components/secrets/SecretDialog';
 import SecretsTable from '@/components/secrets/SecretsTable';
 import { deleteSecret, listSecrets } from '@/lib/api/secrets';
-import type { ApiError, SecretResponse } from '@/types/orchard';
+import { errorMessage } from '@/lib/errorMessage';
+import type { SecretResponse } from '@/types/orchard';
 
 type DialogState = { mode: 'add' } | { mode: 'rotate'; name: string } | null;
 
@@ -26,13 +27,12 @@ const byName = (a: SecretResponse, b: SecretResponse) => (a.name < b.name ? -1 :
 export default function SecretsPage() {
   const [secrets, setSecrets] = useState<SecretResponse[] | null>(null);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [dialog, setDialog] = useState<DialogState>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [deletePending, setDeletePending] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const latestFetch = useRef(0);
 
@@ -42,13 +42,12 @@ export default function SecretsPage() {
       const data = await listSecrets();
       if (id !== latestFetch.current) return;
       setSecrets([...data].sort(byName));
-      setLoadError(null);
+      setError(null);
       setRefreshError(null);
-      setDeleteError(null);
     } catch (e) {
       if (id !== latestFetch.current) return;
       if (initial) {
-        setLoadError((e as ApiError).message);
+        setError(errorMessage(e));
       } else {
         setRefreshError(`${action}, but the list could not be refreshed`);
       }
@@ -64,14 +63,14 @@ export default function SecretsPage() {
 
   const handleSaved = (name: string) => {
     setNotice(dialog?.mode === 'rotate' ? `${name} rotated` : `${name} saved`);
-    void refresh('Saved');
+    void refresh();
   };
 
   const handleConfirmDelete = async () => {
     if (deleting === null || deletePending) return;
     const name = deleting;
     setDeletePending(true);
-    setDeleteError(null);
+    setError(null);
     try {
       await deleteSecret(name);
       setDeleting(null);
@@ -79,7 +78,7 @@ export default function SecretsPage() {
       await refresh('Deleted');
     } catch (e) {
       setDeleting(null);
-      setDeleteError((e as ApiError).message);
+      setError(errorMessage(e));
     } finally {
       setDeletePending(false);
     }
@@ -97,8 +96,7 @@ export default function SecretsPage() {
         Values are stored encrypted and injected into your groves. They are never shown again after you save them.
       </Typography>
 
-      {loadError && <ErrorAlert message={loadError} />}
-      {deleteError && <ErrorAlert message={deleteError} />}
+      {error && <ErrorAlert message={error} />}
       {refreshError && (
         <Alert
           severity="error"

@@ -12,6 +12,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import Button from '@/components/common/Button';
 import { putSecret } from '@/lib/api/secrets';
+import { errorMessage } from '@/lib/errorMessage';
 import { validateSecretName } from '@/lib/secrets';
 
 export interface SecretDialogProps {
@@ -78,17 +79,13 @@ export default function SecretDialog({
       onSaved(name);
       onClose();
     } catch (e) {
-      setError(
-        e && typeof e === 'object' && 'message' in e && typeof e.message === 'string'
-          ? e.message
-          : 'An unexpected error occurred',
-      );
+      setError(errorMessage(e));
     } finally {
       setSaving(false);
     }
   };
 
-  const overwrites = !rotating && !nameError && existingNames.includes(typedName) && validateSecretName(typedName) === null;
+  const overwrites = !rotating && existingNames.includes(typedName);
   const nameHelper = nameError ?? (overwrites ? OVERWRITE_HELPER : undefined);
 
   return (
