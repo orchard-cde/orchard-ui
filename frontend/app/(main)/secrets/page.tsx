@@ -87,7 +87,7 @@ export default function SecretsPage() {
   return (
     <Box>
       <Box display="flex" justifyContent="space-between" alignItems="center" mb={1}>
-        <Typography variant="h4">Secrets</Typography>
+        <Typography variant="h4">Knothole</Typography>
         <Button variant="primary" startIcon={<Plus size={18} />} onClick={() => setDialog({ mode: 'add' })}>
           Add secret
         </Button>
