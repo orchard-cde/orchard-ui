@@ -129,13 +129,26 @@ test('reopens empty after a failed save', async () => {
   expect(screen.queryByText('boom')).toBeNull();
 });
 
+test('reopens empty when the parent closes it without onClose', async () => {
+  const user = userEvent.setup();
+  const { rerender } = renderDialog();
+  await user.type(screen.getByLabelText(/^Name/), 'NPM_TOKEN');
+  await user.type(screen.getByLabelText(/^Value/), 'v');
+  rerender(<SecretDialog open={false} onClose={jest.fn()} onSaved={jest.fn()} existingNames={[]} />);
+  rerender(<SecretDialog open onClose={jest.fn()} onSaved={jest.fn()} existingNames={[]} />);
+  expect(screen.getByLabelText(/^Name/)).toHaveValue('');
+  expect(screen.getByLabelText(/^Value/)).toHaveValue('');
+});
+
 test('nothing in the DOM carries the value after a successful save', async () => {
   const user = userEvent.setup();
-  const { container } = renderDialog();
+  const { container, onClose, rerender } = renderDialog();
   await user.type(screen.getByLabelText(/^Name/), 'NPM_TOKEN');
   await user.type(screen.getByLabelText(/^Value/), 'hunter2-unique');
   await user.click(screen.getByRole('button', { name: 'Save' }));
-  await waitFor(() => expect(putSecret).toHaveBeenCalled());
+  await waitFor(() => expect(onClose).toHaveBeenCalled());
+  rerender(<SecretDialog open onClose={jest.fn()} onSaved={jest.fn()} existingNames={[]} />);
+  expect(screen.getByLabelText(/^Value/)).toHaveValue('');
   expect(container.innerHTML).not.toContain('hunter2-unique');
   expect(document.body.innerHTML).not.toContain('hunter2-unique');
 });

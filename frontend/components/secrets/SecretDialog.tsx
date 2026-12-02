@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import Dialog from '@mui/material/Dialog';
 import DialogTitle from '@mui/material/DialogTitle';
@@ -49,6 +49,10 @@ export default function SecretDialog({
     setNameError(null);
     setError(null);
   };
+
+  useEffect(() => {
+    if (!open) reset();
+  }, [open]);
 
   const handleClose = () => {
     if (saving) return;
