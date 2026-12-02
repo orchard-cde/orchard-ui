@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import SecretsPage from '../page';
 
@@ -54,7 +54,7 @@ test('Delete confirms, deletes and re-fetches', async () => {
   expect(screen.getByText('Delete AWS_KEY?')).toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Delete' }));
   await waitFor(() => expect(deleteSecret).toHaveBeenCalledWith('AWS_KEY'));
-  expect(listSecrets).toHaveBeenCalledTimes(2);
+  await waitFor(() => expect(listSecrets).toHaveBeenCalledTimes(2));
   expect(await screen.findByText('AWS_KEY deleted')).toBeInTheDocument();
 });
 
@@ -74,5 +74,41 @@ test('a save followed by a failed refresh keeps rows and offers Retry', async ()
   expect(screen.getByText('AWS_KEY')).toBeInTheDocument();
   await user.click(await screen.findByRole('button', { name: 'Retry' }));
   expect(await screen.findByText('NEW')).toBeInTheDocument();
+  expect(screen.queryByText('Saved, but the list could not be refreshed')).toBeNull();
+});
+
+async function saveWhileInitialLoadPending() {
+  const user = userEvent.setup();
+  let resolveOlder!: (rows: ReturnType<typeof row>[]) => void;
+  let rejectOlder!: (e: { message: string }) => void;
+  let resolveNewer!: (rows: ReturnType<typeof row>[]) => void;
+  (listSecrets as jest.Mock)
+    .mockReturnValueOnce(new Promise((res, rej) => { resolveOlder = res; rejectOlder = rej; }))
+    .mockReturnValueOnce(new Promise((res) => { resolveNewer = res; }));
+  render(<SecretsPage />);
+  await user.click(screen.getByRole('button', { name: 'Add secret' }));
+  await user.type(screen.getByLabelText(/^Name/), 'B');
+  await user.type(screen.getByLabelText(/^Value/), 'v');
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(listSecrets).toHaveBeenCalledTimes(2));
+  return { resolveOlder, rejectOlder, resolveNewer };
+}
+
+test('an older list response arriving after a newer one does not overwrite it', async () => {
+  const { resolveOlder, resolveNewer } = await saveWhileInitialLoadPending();
+  resolveNewer([row('A'), row('B')]);
+  expect(await screen.findByText('B')).toBeInTheDocument();
+  await act(async () => resolveOlder([row('A')]));
+  expect(screen.getByText('A')).toBeInTheDocument();
+  expect(screen.getByText('B')).toBeInTheDocument();
+});
+
+test('an older list failure arriving after a newer success shows no error', async () => {
+  const { rejectOlder, resolveNewer } = await saveWhileInitialLoadPending();
+  resolveNewer([row('A'), row('B')]);
+  expect(await screen.findByText('B')).toBeInTheDocument();
+  await act(async () => rejectOlder({ message: 'late failure' }));
+  expect(screen.getByText('A')).toBeInTheDocument();
+  expect(screen.queryByText('late failure')).toBeNull();
   expect(screen.queryByText('Saved, but the list could not be refreshed')).toBeNull();
 });

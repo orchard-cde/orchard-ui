@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Dialog from '@mui/material/Dialog';
@@ -33,22 +33,32 @@ export default function SecretsPage() {
   const [deleting, setDeleting] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  useEffect(() => {
-    listSecrets()
-      .then((data) => setSecrets([...data].sort(byName)))
-      .catch((e) => setLoadError((e as ApiError).message))
-      .finally(() => setLoading(false));
-  }, []);
+  const latestFetch = useRef(0);
 
-  const refresh = useCallback(async () => {
+  const load = useCallback(async (initial: boolean) => {
+    const id = ++latestFetch.current;
     try {
       const data = await listSecrets();
+      if (id !== latestFetch.current) return;
       setSecrets([...data].sort(byName));
+      setLoadError(null);
       setRefreshError(null);
-    } catch {
-      setRefreshError('Saved, but the list could not be refreshed');
+    } catch (e) {
+      if (id !== latestFetch.current) return;
+      if (initial) {
+        setLoadError((e as ApiError).message);
+      } else {
+        setRefreshError('Saved, but the list could not be refreshed');
+      }
     }
+    setLoading(false);
   }, []);
+
+  const refresh = useCallback(() => load(false), [load]);
+
+  useEffect(() => {
+    void load(true);
+  }, [load]);
 
   const handleSaved = (name: string) => {
     setNotice(dialog?.mode === 'rotate' ? `${name} rotated` : `${name} saved`);
