@@ -1,0 +1,150 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogContentText from '@mui/material/DialogContentText';
+import DialogTitle from '@mui/material/DialogTitle';
+import Snackbar from '@mui/material/Snackbar';
+import Typography from '@mui/material/Typography';
+import { Plus } from 'lucide-react';
+import Button from '@/components/common/Button';
+import ErrorAlert from '@/components/common/ErrorAlert';
+import LoadingSpinner from '@/components/common/LoadingSpinner';
+import SecretDialog from '@/components/secrets/SecretDialog';
+import SecretsTable from '@/components/secrets/SecretsTable';
+import { deleteSecret, listSecrets } from '@/lib/api/secrets';
+import type { ApiError, SecretResponse } from '@/types/orchard';
+
+type DialogState = { mode: 'add' } | { mode: 'rotate'; name: string } | null;
+
+const byName = (a: SecretResponse, b: SecretResponse) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+
+export default function SecretsPage() {
+  const [secrets, setSecrets] = useState<SecretResponse[] | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<DialogState>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  useEffect(() => {
+    listSecrets()
+      .then((data) => setSecrets([...data].sort(byName)))
+      .catch((e) => setLoadError((e as ApiError).message))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const refresh = useCallback(async () => {
+    try {
+      const data = await listSecrets();
+      setSecrets([...data].sort(byName));
+      setRefreshError(null);
+    } catch {
+      setRefreshError('Saved, but the list could not be refreshed');
+    }
+  }, []);
+
+  const handleSaved = (name: string) => {
+    setNotice(dialog?.mode === 'rotate' ? `${name} rotated` : `${name} saved`);
+    void refresh();
+  };
+
+  const handleConfirmDelete = async () => {
+    if (deleting === null) return;
+    const name = deleting;
+    setDeleting(null);
+    setDeleteError(null);
+    try {
+      await deleteSecret(name);
+      setNotice(`${name} deleted`);
+      await refresh();
+    } catch (e) {
+      setDeleteError((e as ApiError).message);
+    }
+  };
+
+  return (
+    <Box>
+      <Box display="flex" justifyContent="space-between" alignItems="center" mb={1}>
+        <Typography variant="h4">Secrets</Typography>
+        <Button variant="primary" startIcon={<Plus size={18} />} onClick={() => setDialog({ mode: 'add' })}>
+          Add secret
+        </Button>
+      </Box>
+      <Typography color="text.secondary" mb={3}>
+        Values are stored encrypted and injected into your groves. They are never shown again after you save them.
+      </Typography>
+
+      {loadError && <ErrorAlert message={loadError} />}
+      {deleteError && <ErrorAlert message={deleteError} />}
+      {refreshError && (
+        <Alert
+          severity="error"
+          sx={{ mb: 2 }}
+          action={
+            <Button variant="ghost" size="sm" onClick={refresh}>
+              Retry
+            </Button>
+          }
+        >
+          {refreshError}
+        </Alert>
+      )}
+      {loading && <LoadingSpinner />}
+
+      {!loading && secrets !== null && secrets.length === 0 && (
+        <Box textAlign="center" py={8}>
+          <Typography variant="h6" color="text.secondary">
+            No secrets yet. Add one to make it available to your groves.
+          </Typography>
+        </Box>
+      )}
+
+      {secrets !== null && secrets.length > 0 && (
+        <SecretsTable
+          secrets={secrets}
+          onRotate={(name) => setDialog({ mode: 'rotate', name })}
+          onDelete={setDeleting}
+        />
+      )}
+
+      <SecretDialog
+        open={dialog !== null}
+        onClose={() => setDialog(null)}
+        onSaved={handleSaved}
+        existingNames={(secrets ?? []).map((s) => s.name)}
+        existingName={dialog?.mode === 'rotate' ? dialog.name : undefined}
+      />
+
+      <Dialog open={deleting !== null} onClose={() => setDeleting(null)}>
+        <DialogTitle>{`Delete ${deleting ?? ''}?`}</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            Groves that declare it will report it as missing on their next start.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button variant="ghost" onClick={() => setDeleting(null)}>
+            Cancel
+          </Button>
+          <Button variant="danger" onClick={handleConfirmDelete}>
+            Delete
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Snackbar
+        open={notice !== null}
+        autoHideDuration={4000}
+        onClose={() => setNotice(null)}
+        message={notice}
+      />
+    </Box>
+  );
+}
