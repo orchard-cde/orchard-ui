@@ -77,6 +77,7 @@ const mockGrove: GroveResponse = {
   fruits: [],
   plantedAt: '2024-06-01T00:00:00Z',
   lastAccessedAt: null,
+  missingSecrets: [],
 };
 
 const buzzingBee = {
