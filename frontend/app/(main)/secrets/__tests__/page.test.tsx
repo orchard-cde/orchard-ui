@@ -112,3 +112,53 @@ test('an older list failure arriving after a newer success shows no error', asyn
   expect(screen.queryByText('late failure')).toBeNull();
   expect(screen.queryByText('Saved, but the list could not be refreshed')).toBeNull();
 });
+
+test('Rotate saves a new value and announces it', async () => {
+  const user = userEvent.setup();
+  render(<SecretsPage />);
+  await user.click(await screen.findByRole('button', { name: 'Rotate AWS_KEY' }));
+  await user.type(screen.getByLabelText(/^Value/), 'fresh');
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(putSecret).toHaveBeenCalledWith('AWS_KEY', 'fresh'));
+  expect(await screen.findByText('AWS_KEY rotated')).toBeInTheDocument();
+});
+
+test('a failed delete shows the message and keeps the rows', async () => {
+  const user = userEvent.setup();
+  (deleteSecret as jest.Mock).mockRejectedValue({ message: 'nope' });
+  render(<SecretsPage />);
+  await user.click(await screen.findByRole('button', { name: 'Delete AWS_KEY' }));
+  await user.click(screen.getByRole('button', { name: 'Delete' }));
+  expect(await screen.findByText('nope')).toBeInTheDocument();
+  expect(screen.getByText('AWS_KEY')).toBeInTheDocument();
+  expect(screen.getByText('NPM_TOKEN')).toBeInTheDocument();
+});
+
+test('a delete followed by a failed refresh says Deleted', async () => {
+  const user = userEvent.setup();
+  (listSecrets as jest.Mock)
+    .mockResolvedValueOnce([row('AWS_KEY')])
+    .mockRejectedValueOnce({ message: 'down' });
+  render(<SecretsPage />);
+  await user.click(await screen.findByRole('button', { name: 'Delete AWS_KEY' }));
+  await user.click(screen.getByRole('button', { name: 'Delete' }));
+  expect(await screen.findByText('Deleted, but the list could not be refreshed')).toBeInTheDocument();
+  expect(screen.queryByText('Saved, but the list could not be refreshed')).toBeNull();
+});
+
+test('the confirm dialog is locked while a delete is in flight', async () => {
+  const user = userEvent.setup({ pointerEventsCheck: 0 });
+  let resolveDelete!: () => void;
+  (deleteSecret as jest.Mock).mockReturnValue(new Promise<void>((res) => { resolveDelete = res; }));
+  render(<SecretsPage />);
+  await user.click(await screen.findByRole('button', { name: 'Delete AWS_KEY' }));
+  const dialog = screen.getByRole('dialog');
+  const confirm = within(dialog).getByRole('button', { name: 'Delete' });
+  await user.click(confirm);
+  expect(confirm).toBeDisabled();
+  expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled();
+  await user.click(confirm);
+  expect(deleteSecret).toHaveBeenCalledTimes(1);
+  await act(async () => resolveDelete());
+  expect(await screen.findByText('AWS_KEY deleted')).toBeInTheDocument();
+});

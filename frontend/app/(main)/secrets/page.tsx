@@ -31,11 +31,12 @@ export default function SecretsPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [dialog, setDialog] = useState<DialogState>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [deletePending, setDeletePending] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const latestFetch = useRef(0);
 
-  const load = useCallback(async (initial: boolean) => {
+  const load = useCallback(async (initial: boolean, action = 'Saved') => {
     const id = ++latestFetch.current;
     try {
       const data = await listSecrets();
@@ -43,18 +44,19 @@ export default function SecretsPage() {
       setSecrets([...data].sort(byName));
       setLoadError(null);
       setRefreshError(null);
+      setDeleteError(null);
     } catch (e) {
       if (id !== latestFetch.current) return;
       if (initial) {
         setLoadError((e as ApiError).message);
       } else {
-        setRefreshError('Saved, but the list could not be refreshed');
+        setRefreshError(`${action}, but the list could not be refreshed`);
       }
     }
     setLoading(false);
   }, []);
 
-  const refresh = useCallback(() => load(false), [load]);
+  const refresh = useCallback((action?: string) => load(false, action), [load]);
 
   useEffect(() => {
     void load(true);
@@ -62,20 +64,24 @@ export default function SecretsPage() {
 
   const handleSaved = (name: string) => {
     setNotice(dialog?.mode === 'rotate' ? `${name} rotated` : `${name} saved`);
-    void refresh();
+    void refresh('Saved');
   };
 
   const handleConfirmDelete = async () => {
-    if (deleting === null) return;
+    if (deleting === null || deletePending) return;
     const name = deleting;
-    setDeleting(null);
+    setDeletePending(true);
     setDeleteError(null);
     try {
       await deleteSecret(name);
+      setDeleting(null);
       setNotice(`${name} deleted`);
-      await refresh();
+      await refresh('Deleted');
     } catch (e) {
+      setDeleting(null);
       setDeleteError((e as ApiError).message);
+    } finally {
+      setDeletePending(false);
     }
   };
 
@@ -98,7 +104,7 @@ export default function SecretsPage() {
           severity="error"
           sx={{ mb: 2 }}
           action={
-            <Button variant="ghost" size="sm" onClick={refresh}>
+            <Button variant="ghost" size="sm" onClick={() => refresh()}>
               Retry
             </Button>
           }
@@ -132,7 +138,7 @@ export default function SecretsPage() {
         existingName={dialog?.mode === 'rotate' ? dialog.name : undefined}
       />
 
-      <Dialog open={deleting !== null} onClose={() => setDeleting(null)}>
+      <Dialog open={deleting !== null} onClose={() => !deletePending && setDeleting(null)}>
         <DialogTitle>{`Delete ${deleting ?? ''}?`}</DialogTitle>
         <DialogContent>
           <DialogContentText>
@@ -140,20 +146,22 @@ export default function SecretsPage() {
           </DialogContentText>
         </DialogContent>
         <DialogActions>
-          <Button variant="ghost" onClick={() => setDeleting(null)}>
+          <Button variant="ghost" onClick={() => setDeleting(null)} disabled={deletePending}>
             Cancel
           </Button>
-          <Button variant="danger" onClick={handleConfirmDelete}>
+          <Button variant="danger" onClick={handleConfirmDelete} disabled={deletePending}>
             Delete
           </Button>
         </DialogActions>
       </Dialog>
 
       <Snackbar
+        key={notice}
         open={notice !== null}
         autoHideDuration={4000}
         onClose={() => setNotice(null)}
         message={notice}
+        ContentProps={{ sx: { bgcolor: 'var(--color-foreground)', color: 'var(--color-background)' } }}
       />
     </Box>
   );

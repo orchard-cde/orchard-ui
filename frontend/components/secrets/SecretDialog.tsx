@@ -102,6 +102,7 @@ export default function SecretDialog({
                 {error && <Alert severity="error">{error}</Alert>}
                 <TextField
                   label="Name"
+                  required={!rotating}
                   value={name}
                   onChange={(e) => {
                     setTypedName(e.target.value);

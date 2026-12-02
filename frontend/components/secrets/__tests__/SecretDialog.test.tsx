@@ -152,3 +152,13 @@ test('nothing in the DOM carries the value after a successful save', async () =>
   expect(container.innerHTML).not.toContain('hunter2-unique');
   expect(document.body.innerHTML).not.toContain('hunter2-unique');
 });
+
+test('a rejected save renders the server message verbatim', async () => {
+  const user = userEvent.setup();
+  (putSecret as jest.Mock).mockRejectedValue({ message: 'reserved name: PATH' });
+  renderDialog();
+  await user.type(screen.getByLabelText(/^Name/), 'NPM_TOKEN');
+  await user.type(screen.getByLabelText(/^Value/), 'v');
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('reserved name: PATH')).toBeInTheDocument();
+});

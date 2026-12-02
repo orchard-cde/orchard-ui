@@ -44,7 +44,13 @@ export default function MissingSecretsPanel({ warnings }: MissingSecretsPanelPro
               (isHttpUrl(warning.documentationUrl) ? (
                 <>
                   {' '}
-                  <MuiLink href={warning.documentationUrl} target="_blank" rel="noreferrer">
+                  <MuiLink
+                    href={warning.documentationUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    color="inherit"
+                    underline="always"
+                  >
                     Documentation
                   </MuiLink>
                 </>
@@ -57,7 +63,7 @@ export default function MissingSecretsPanel({ warnings }: MissingSecretsPanelPro
           </li>
         ))}
       </Box>
-      <MuiLink component={Link} href="/secrets">
+      <MuiLink component={Link} href="/secrets" color="inherit" underline="always">
         Manage secrets
       </MuiLink>
     </Alert>

@@ -52,7 +52,7 @@ export interface GroveResponse {
   fruits: FruitInfo[];
   plantedAt: string;
   lastAccessedAt: string | null;
-  missingSecrets: SecretWarning[];
+  missingSecrets?: SecretWarning[];
 }
 
 export interface SecretResponse {

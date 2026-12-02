@@ -24,6 +24,12 @@ test('lists names, descriptions, documentation and the manage link', () => {
   expect(screen.getByRole('link', { name: 'Manage secrets' })).toHaveAttribute('href', '/secrets');
 });
 
+test('links inherit the alert text colour', () => {
+  render(<MissingSecretsPanel warnings={[warn({ documentationUrl: 'https://example.com/t' })]} />);
+  expect(screen.getByRole('link', { name: 'Documentation' })).toHaveStyle({ color: 'inherit' });
+  expect(screen.getByRole('link', { name: 'Manage secrets' })).toHaveStyle({ color: 'inherit' });
+});
+
 test.each(['javascript:alert(1)', 'docs/tokens', 'file:///etc/passwd'])(
   'renders a non-http documentationUrl as text: %s', (url) => {
     render(<MissingSecretsPanel warnings={[warn({ documentationUrl: url })]} />);
