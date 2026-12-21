@@ -1,0 +1,133 @@
+name: Images
+
+# Reusable workflow, called from release.yml. No push/pull_request triggers.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      # :backend:bootJar depends on :frontend:npmBuild
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c  # v6.4.1
+
+      - name: Build backend jar
+        run: |
+          SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+          export SOURCE_DATE_EPOCH
+          ./gradlew :backend:bootJar
+
+      - name: Stage build context
+        run: |
+          mkdir -p dist/backend
+          jar=$(find backend/build/libs -maxdepth 1 -name '*.jar' ! -name '*-plain.jar' | head -n 1)
+          if [ -z "$jar" ]; then
+            echo "::error::no bootJar found in backend/build/libs"
+            exit 1
+          fi
+          cp "$jar" dist/backend/app.jar
+
+      - name: Upload build context
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: backend-context
+          path: dist/
+          if-no-files-found: error
+
+  smoke:
+    needs: stage
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Download build context
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: backend-context
+          path: dist/
+
+      - name: Smoke (positive)
+        run: scripts/image-smoke.sh dist/backend orchard-ui-backend:smoke positive
+
+      - name: Smoke (negative control)
+        run: scripts/image-smoke.sh dist/backend orchard-ui-backend:smoke negative
+
+  publish:
+    needs: [stage, smoke]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Download build context
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: backend-context
+          path: dist/
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550  # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        run: |
+          base_digest=$(sed -n 's/^FROM .*@\(sha256:[0-9a-f]*\).*/\1/p' Dockerfile | head -n 1)
+          if ! [[ "$base_digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::could not read a valid base digest from Dockerfile (got: '$base_digest')"
+            exit 1
+          fi
+          docker buildx build -f Dockerfile --platform linux/amd64,linux/arm64 \
+            --provenance=mode=max --sbom=true --push \
+            --metadata-file meta.json \
+            --build-arg VERSION="${GITHUB_REF_NAME#v}" \
+            --build-arg REVISION="$GITHUB_SHA" \
+            --build-arg BASE_DIGEST="$base_digest" \
+            -t "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/orchard-ui-backend:${GITHUB_REF_NAME}" \
+            dist/backend
+
+      - name: Summarize
+        run: |
+          digest=$(sed -n 's/.*"containerimage.digest": *"\([^"]*\)".*/\1/p' meta.json | head -n 1)
+          if [ -z "$digest" ]; then
+            echo "::error::no containerimage.digest in meta.json"
+            exit 1
+          fi
+          {
+            echo "### Published image"
+            echo
+            echo "- Image: \`ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/orchard-ui-backend:${GITHUB_REF_NAME}\`"
+            echo "- Digest: \`${digest}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
