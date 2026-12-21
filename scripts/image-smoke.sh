@@ -10,9 +10,12 @@ if [ "$#" -ne 3 ]; then
   exit 2
 fi
 
-ctx=$1
+ctx=$(realpath "$1")
 tag=$2
 mode=$3
+
+# Paths are resolved above; run from the repo root so the Dockerfile is found.
+cd "$(dirname "$0")/.."
 
 case "$mode" in
   positive|negative) ;;
