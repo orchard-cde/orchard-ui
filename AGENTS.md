@@ -105,10 +105,22 @@ paths. Configure the upstream with `ORCHARD_CORE_BASE_URL`. Dev HMR: run with
 
 ## Distribution contract
 
-The published artifact is the `orchard-ui-backend` **native binary** (per arch), consumed by orchard's
-`dev-server start`. The earlier static-export *tarball* release is retired. Before changing
+The `orchard-ui-backend` **native binary** (per arch), consumed by orchard's `dev-server start`, is one
+published artifact; the container image (see "Container image") is another. The earlier static-export *tarball* release is retired. Before changing
 `frontend/lib/api/apiClient.ts`, the `NEXT_PUBLIC_API_URL` contract, or the shape of `frontend/out/`,
 re-read `docs/architecture/bff-architecture.md` and the orchard-side integration.
+
+## Container image
+
+- Image: `ghcr.io/orchard-cde/orchard-ui-backend:vX.Y.Z`, published on each `v*` release tag as a multi-arch
+  (linux/amd64, linux/arm64) image, built from the `:backend` boot jar on `eclipse-temurin:25-jre`.
+- Runs as UID 10001; serves on port 8080.
+- Environment: `ORCHARD_CORE_BASE_URL` (must be set in-cluster; default `http://localhost:8081`),
+  `ORCHARD_SESSION_COOKIE_SECURE` (set `true` behind TLS), `ORCHARD_FENCE_ISSUER_URI`,
+  `ORCHARD_FENCE_CLIENT_ID`, `ORCHARD_FENCE_CLIENT_SECRET` (from a Kubernetes Secret, never the image).
+- Heap: the image sets no heap flags; tune via `JAVA_TOOL_OPTIONS` (for example `-XX:MaxRAMPercentage`).
+- One-time manual step: GHCR creates the package private on its first publish. An org admin on
+  `orchard-cde` must set it to public in the package settings. The workflow does not do this.
 
 ## Release process
 
