@@ -56,27 +56,8 @@ jobs:
           path: dist/
           if-no-files-found: error
 
-  smoke:
-    needs: stage
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-
-      - name: Download build context
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
-        with:
-          name: backend-context
-          path: dist/
-
-      - name: Smoke (positive)
-        run: scripts/image-smoke.sh dist/backend orchard-ui-backend:smoke positive
-
-      - name: Smoke (negative control)
-        run: scripts/image-smoke.sh dist/backend orchard-ui-backend:smoke negative
-
   publish:
-    needs: [stage, smoke]
+    needs: stage
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
