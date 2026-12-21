@@ -143,22 +143,6 @@ Releases are handled by two GitHub Actions workflows:
 
 **Do NOT** `gh release create` manually — always push a tag and let the Release workflow handle it.
 
-### Manual release procedure
+### Release procedure
 
-Since the Create Release workflow can't push past branch protection:
-
-```bash
-# 1. Bump versions locally
-VERSION=0.2.1
-sed -i "s/^version=.*/version=${VERSION}/" gradle.properties
-sed -i "0,/\"version\": \"[^\"]*\"/{s/\"version\": \"[^\"]*\"/\"version\": \"${VERSION}\"/}" frontend/package.json
-
-# 2. Commit, push, tag
-git add gradle.properties frontend/package.json
-git commit -m "chore: bump version to ${VERSION}"
-git push origin main
-git tag -a "v${VERSION}" -m "v${VERSION}"
-git push origin "v${VERSION}"
-
-# 3. The Release workflow builds and publishes the native binaries
-```
+The full procedure, versioning rules, verification and failure handling are in [`docs/releasing.md`](docs/releasing.md). Follow that document; the manual procedure that pushed directly to `main` no longer works under branch protection.
