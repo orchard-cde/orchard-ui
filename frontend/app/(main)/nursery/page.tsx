@@ -69,10 +69,6 @@ export default function NurseryPage() {
       <Typography color="text.secondary" mb={2}>
         Providers are where plots are grown. Each one is a named configuration of a provider type.
       </Typography>
-      <Alert severity="info" sx={{ mb: 3 }}>
-        Saved providers are not used for planting yet. New groves still use the provider the server is
-        configured with.
-      </Alert>
 
       {error && <ErrorAlert message={error} />}
       {refreshError && (
