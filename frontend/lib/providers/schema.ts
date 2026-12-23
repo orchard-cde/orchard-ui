@@ -19,6 +19,10 @@ export interface ProviderField {
   nullable?: boolean;
   /** Rendered as its own input outside the key-value rows (e.g. machine types). */
   standalone?: boolean;
+  /** Displayed redacted when editing; the full value is never put in the input. */
+  sensitive?: boolean;
+  /** The form must send a non-blank value. Shown as "Required." in the hint. */
+  required?: boolean;
   /** A blank value is sent as an empty string. */
   blankAllowed?: boolean;
   /** json fields only: every object key must be a whole number (the server binds Map<Integer, …>). */
@@ -65,6 +69,7 @@ export const PROVIDER_SCHEMAS: Record<ProviderTypeId, ProviderTypeSchema> = {
       {
         key: 'machineTypeMapping',
         standalone: true,
+        required: true,
         label: 'Machine types',
         kind: 'json',
         nullable: true,
@@ -95,6 +100,7 @@ export const PROVIDER_SCHEMAS: Record<ProviderTypeId, ProviderTypeSchema> = {
       {
         key: 'machineTypeMapping',
         standalone: true,
+        required: true,
         label: 'Instance types',
         kind: 'json',
         nullable: true,
@@ -115,6 +121,19 @@ export const PROVIDER_SCHEMAS: Record<ProviderTypeId, ProviderTypeSchema> = {
         nullable: true,
         helper: 'Blank means the provider reports itself unavailable.',
       },
+      {
+        key: 'accessKeyId',
+        label: 'Access key ID',
+        kind: 'text',
+        helper: 'Static key pair, for when orchard has no ambient AWS identity.',
+      },
+      {
+        key: 'secretAccessKey',
+        label: 'Secret access key',
+        kind: 'text',
+        sensitive: true,
+        helper: 'Stored in the config map. Shown redacted.',
+      },
     ],
   },
   'azure-vm': {
@@ -126,6 +145,7 @@ export const PROVIDER_SCHEMAS: Record<ProviderTypeId, ProviderTypeSchema> = {
       {
         key: 'machineTypeMapping',
         standalone: true,
+        required: true,
         label: 'VM sizes',
         kind: 'json',
         nullable: true,
@@ -143,6 +163,7 @@ export const PROVIDER_SCHEMAS: Record<ProviderTypeId, ProviderTypeSchema> = {
       {
         key: 'machineTypeMapping',
         standalone: true,
+        required: true,
         label: 'Machine types',
         kind: 'json',
         nullable: true,
@@ -179,6 +200,7 @@ export const PROVIDER_SCHEMAS: Record<ProviderTypeId, ProviderTypeSchema> = {
       {
         key: 'machineTypeMapping',
         standalone: true,
+        required: true,
         label: 'Machine types',
         kind: 'json',
         nullable: true,
@@ -214,8 +236,13 @@ export function hintFor(field: ProviderField): string {
       break;
   }
   if (field.blankAllowed) parts.push('Blank sends an empty string.');
+  else if (field.required) parts.push('Required.');
   else if (field.nullable) parts.push('Blank sends null.');
-  else parts.push('Required.');
   return parts.join(' ');
+}
+
+/** Keys the form must send a non-blank value for. Name and type are always required and are not keys. */
+export function requiredKeys(schema: ProviderTypeSchema): string[] {
+  return schema.fields.filter((field) => field.required).map((field) => field.key);
 }
 

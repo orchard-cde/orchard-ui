@@ -17,13 +17,13 @@ const filled = (schema: typeof qemu, overrides: Record<string, string> = {}) => 
 const containerValues = {
   workspaceRoot: '',
   engineUrl: '',
-  machineTypeMapping: '',
+  machineTypeMapping: '{"2": {"memoryMb": "4096"}}',
 };
 
 test('blank nullable fields are sent as null', () => {
   const { config, errors } = buildConfig(container, containerValues);
   expect(errors).toEqual({});
-  expect(config).toEqual({ workspaceRoot: null, engineUrl: null, machineTypeMapping: null });
+  expect(config).toEqual({ workspaceRoot: null, engineUrl: null, machineTypeMapping: { 2: { memoryMb: '4096' } } });
 });
 
 test('blank required field is an error and yields no config', () => {
@@ -146,7 +146,7 @@ test('machineTypeMapping values must have the shape the type binds', () => {
 
 test('user-defined keys are sent as text and blank ones are dropped', () => {
   const values = { ...filled(container), extraSetting: ' on ', emptyOne: '   ' };
-  const { config, errors } = buildConfig(container, { ...values, workspaceRoot: '', engineUrl: '', machineTypeMapping: '' });
+  const { config, errors } = buildConfig(container, { ...values, workspaceRoot: '', engineUrl: '', machineTypeMapping: '{"2": {"memoryMb": "4096"}}' });
   expect(errors).toEqual({});
   expect(config?.extraSetting).toBe('on');
   expect(config).not.toHaveProperty('emptyOne');

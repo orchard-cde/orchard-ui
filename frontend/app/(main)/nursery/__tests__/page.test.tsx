@@ -28,7 +28,7 @@ const ec2 = {
     keyPairName: 'k',
     securityGroupId: 'sg',
     subnetId: 'subnet',
-    machineTypeMapping: null,
+    machineTypeMapping: { '2': 't3.medium' },
     ipMode: 'AUTO',
     sshKeyPath: null,
   },
@@ -98,7 +98,7 @@ test('saving an edit sends a PUT with the full config and shows a notice', async
   expect(id).toBe('e1');
   expect(request.type).toBe('aws-ec2');
   expect(request.config.region).toBe('eu-west-1');
-  expect(request.config.machineTypeMapping).toBeNull();
+  expect(request.config.machineTypeMapping).toEqual({ '2': 't3.medium' });
   expect(request.config.ipMode).toBe('AUTO');
   expect(await screen.findByText('aws-prod updated')).toBeInTheDocument();
 });
@@ -157,6 +157,7 @@ test('Add provider creates from explicit key and value rows, added with +', asyn
     await user.type(values[values.length - 1], value);
     await user.click(screen.getAllByRole('button', { name: 'Add row' }).at(-1)!);
   }
+  await user.type(screen.getByLabelText('Machine types'), '{{"2": {{"memoryMb": "4096", "diskGb": "40"}}');
   // The last row added is empty; remove it so it does not count as a key.
   await user.click(screen.getAllByRole('button', { name: 'Remove row' }).at(-1)!);
   await user.click(screen.getByRole('button', { name: 'Save' }));
@@ -167,7 +168,7 @@ test('Add provider creates from explicit key and value rows, added with +', asyn
   expect(request.type).toBe('qemu-local');
   expect(request.config.sshPortRangeStart).toBe('2222');
   expect(request.config.enableKvm).toBe('false');
-  expect(request.config.machineTypeMapping).toBeNull();
+  expect(request.config.machineTypeMapping).toEqual({ '2': { memoryMb: '4096', diskGb: '40' } });
 }, 30000);
 
 test('a key with no value is a row error and nothing is sent', async () => {
@@ -179,7 +180,7 @@ test('a key with no value is a row error and nothing is sent', async () => {
   await user.type(screen.getByLabelText('Key'), 'qemuBinary');
   await user.click(screen.getByRole('button', { name: 'Save' }));
 
-  expect(await screen.findByText('Required.')).toBeInTheDocument();
+  expect((await screen.findAllByText('Required.')).length).toBeGreaterThan(0);
   expect(createProvider).not.toHaveBeenCalled();
 });
 
@@ -226,4 +227,59 @@ test('a duplicate key is a row error and nothing is sent', async () => {
 
   expect(await screen.findByText('Duplicate key.')).toBeInTheDocument();
   expect(updateProvider).not.toHaveBeenCalled();
+});
+
+test('a sensitive value is shown redacted and sent unchanged unless replaced', async () => {
+  const secret = {
+    ...ec2,
+    id: 's1',
+    name: 'secret-aws',
+    config: { ...ec2.config, secretAccessKey: 'AKIAEXAMPLE1234' },
+  };
+  (listProviders as jest.Mock).mockResolvedValue([secret]);
+  const user = userEvent.setup();
+  render(<NurseryPage />);
+  await user.click(await screen.findByRole('button', { name: 'Edit secret-aws' }));
+
+  expect(screen.getByDisplayValue('••••••••1234')).toBeInTheDocument();
+  expect(screen.queryByDisplayValue('AKIAEXAMPLE1234')).toBeNull();
+
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(updateProvider).toHaveBeenCalledTimes(1));
+  expect((updateProvider as jest.Mock).mock.calls[0][1].config.secretAccessKey).toBe('AKIAEXAMPLE1234');
+});
+
+test('Replace clears a redacted value and the typed value is sent', async () => {
+  const secret = {
+    ...ec2,
+    id: 's1',
+    name: 'secret-aws',
+    config: { ...ec2.config, secretAccessKey: 'AKIAEXAMPLE1234' },
+  };
+  (listProviders as jest.Mock).mockResolvedValue([secret]);
+  const user = userEvent.setup();
+  render(<NurseryPage />);
+  await user.click(await screen.findByRole('button', { name: 'Edit secret-aws' }));
+
+  await user.click(screen.getByRole('button', { name: 'Replace' }));
+  await user.type(valueOf('secretAccessKey'), 'NEWSECRET9999');
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+
+  await waitFor(() => expect(updateProvider).toHaveBeenCalledTimes(1));
+  expect((updateProvider as jest.Mock).mock.calls[0][1].config.secretAccessKey).toBe('NEWSECRET9999');
+});
+
+test('the required machine types hint shows, and a blank value blocks save', async () => {
+  const user = userEvent.setup();
+  render(<NurseryPage />);
+  await screen.findAllByRole('row');
+  await user.click(screen.getByRole('button', { name: 'Add provider' }));
+
+  expect(screen.getByText(/Required for this type: machineTypeMapping/)).toBeInTheDocument();
+  expect(screen.getByText(/Required\./, { selector: 'p' })).toBeInTheDocument();
+  await user.type(screen.getByLabelText('Name'), 'no-machines');
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+
+  expect(await screen.findByText('Required.', { selector: 'p' })).toBeInTheDocument();
+  expect(createProvider).not.toHaveBeenCalled();
 });

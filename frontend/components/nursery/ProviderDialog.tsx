@@ -17,7 +17,8 @@ import Button from '@/components/common/Button';
 import { createProvider, updateProvider } from '@/lib/api/providers';
 import { errorMessage } from '@/lib/errorMessage';
 import { buildConfig, type FormValues } from '@/lib/providers/config';
-import { PROVIDER_SCHEMAS, PROVIDER_TYPE_ORDER, hintFor } from '@/lib/providers/schema';
+import { redact } from '@/lib/providers/redact';
+import { PROVIDER_SCHEMAS, PROVIDER_TYPE_ORDER, hintFor, requiredKeys } from '@/lib/providers/schema';
 import type { ProviderInstance, ProviderTypeId } from '@/types/orchard';
 
 export interface ProviderDialogProps {
@@ -33,6 +34,9 @@ interface Row {
   id: number;
   key: string;
   value: string;
+  /** A stored sensitive value: shown redacted and sent unchanged unless replaced. */
+  locked?: boolean;
+  stored?: string;
 }
 
 /** Row errors keyed by row id. */
@@ -44,6 +48,9 @@ const DEFAULT_TYPE = PROVIDER_TYPE_ORDER[0];
 /** A stored value as the text the form shows: strings as-is, null as blank, anything else as JSON. */
 const valueText = (raw: unknown): string =>
   raw === null || raw === undefined ? '' : typeof raw === 'string' ? raw : JSON.stringify(raw);
+
+const isSensitiveKey = (type: ProviderTypeId, key: string): boolean =>
+  PROVIDER_SCHEMAS[type].fields.some((field) => field.key === key && field.sensitive);
 
 export default function ProviderDialog({ open, onClose, onSaved, existing }: ProviderDialogProps) {
   const nextId = useRef(0);
@@ -74,7 +81,10 @@ export default function ProviderDialog({ open, onClose, onSaved, existing }: Pro
       setRows(
         Object.entries(existing.config)
           .filter(([key]) => key !== standalone)
-          .map(([key, value]) => newRow(key, valueText(value)))
+          .map(([key, value]) => {
+            if (!isSensitiveKey(existing.type, key)) return newRow(key, valueText(value));
+            return { ...newRow(key, ''), locked: true, stored: valueText(value) };
+          })
       );
       setMachineText(standalone ? valueText(existing.config[standalone]) : '');
     } else {
@@ -97,7 +107,7 @@ export default function ProviderDialog({ open, onClose, onSaved, existing }: Pro
     setMachineError(null);
   };
 
-  const updateRow = (id: number, patch: Partial<Pick<Row, 'key' | 'value'>>) => {
+  const updateRow = (id: number, patch: Partial<Pick<Row, 'key' | 'value' | 'locked'>>) => {
     setRows((prev) => prev.map((row) => (row.id === id ? { ...row, ...patch } : row)));
     setRowErrors({});
   };
@@ -152,7 +162,8 @@ export default function ProviderDialog({ open, onClose, onSaved, existing }: Pro
         continue;
       }
       idByKey.set(key, row.id);
-      values[key] = row.value;
+      // A locked sensitive row sends its stored value, which the form never displayed in full.
+      values[key] = row.locked && isSensitiveKey(type, key) ? (row.stored ?? '') : row.value;
     }
     if (machineField) values[machineField.key] = machineText;
 
@@ -194,6 +205,7 @@ export default function ProviderDialog({ open, onClose, onSaved, existing }: Pro
     const field = schema.fields.find((f) => !f.standalone && f.key === row.key.trim());
     const rowError = rowErrors[row.id];
     const helper = rowError ?? (field ? hintFor(field) : undefined);
+    const locked = Boolean(row.locked) && Boolean(field?.sensitive);
     return (
       <Box key={row.id} display="flex" gap={1} alignItems="flex-start">
         <Autocomplete
@@ -204,14 +216,20 @@ export default function ProviderDialog({ open, onClose, onSaved, existing }: Pro
           disabled={saving}
           sx={{ width: 240, flexShrink: 0 }}
           renderInput={(params) => (
-            <TextField {...params} label="Key" helperText={field?.label} />
+            <TextField
+              {...params}
+              label="Key"
+              helperText={field ? (field.required ? `${field.label} (required)` : field.label) : undefined}
+            />
           )}
         />
         <TextField
           label="Value"
-          value={row.value}
+          value={locked ? redact(row.stored ?? '') : row.value}
           onChange={(e) => updateRow(row.id, { value: e.target.value })}
-          disabled={saving}
+          disabled={saving || locked}
+          type={field?.sensitive && !locked ? 'password' : 'text'}
+          autoComplete="off"
           error={Boolean(rowError)}
           helperText={helper}
           multiline={field?.kind === 'json'}
@@ -219,6 +237,17 @@ export default function ProviderDialog({ open, onClose, onSaved, existing }: Pro
           fullWidth
           slotProps={field?.kind === 'json' ? { htmlInput: { style: { fontFamily: 'monospace' } } } : undefined}
         />
+        {locked && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => updateRow(row.id, { locked: false, value: '' })}
+            disabled={saving}
+            sx={{ mt: 1 }}
+          >
+            Replace
+          </Button>
+        )}
         <IconButton aria-label="Add row" onClick={() => addRowAfter(row.id)} disabled={saving} sx={{ mt: 1 }}>
           <Plus size={18} />
         </IconButton>
@@ -262,7 +291,11 @@ export default function ProviderDialog({ open, onClose, onSaved, existing }: Pro
                   value={type}
                   onChange={(e) => handleTypeChange(e.target.value as ProviderTypeId)}
                   disabled={saving || editing}
-                  helperText={editing ? "A provider's type can't be changed." : undefined}
+                  helperText={
+                    editing
+                      ? "A provider's type can't be changed."
+                      : `Required for this type: ${requiredKeys(schema).join(', ') || 'nothing beyond name and type'}.`
+                  }
                   fullWidth
                 >
                   {PROVIDER_TYPE_ORDER.map((option) => (

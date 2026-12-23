@@ -125,13 +125,16 @@ export function buildConfig(
   }
 
   for (const field of schema.fields) {
-    // A key the user did not provide is left to the server's default.
-    if (!(field.key in values)) continue;
+    // A key the user did not provide is left to the server's default, unless it is required.
+    if (!(field.key in values)) {
+      if (field.required) errors[field.key] = 'Required.';
+      continue;
+    }
     const raw = values[field.key].trim();
     if (raw === '') {
       if (field.blankAllowed) {
         config[field.key] = '';
-      } else if (field.nullable) {
+      } else if (field.nullable && !field.required) {
         config[field.key] = null;
       } else {
         errors[field.key] = 'Required.';
