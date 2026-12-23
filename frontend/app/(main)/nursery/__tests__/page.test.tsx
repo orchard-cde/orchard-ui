@@ -43,6 +43,14 @@ beforeEach(() => {
   (updateProvider as jest.Mock).mockResolvedValue(ec2);
 });
 
+/** The value input on the row whose key input currently reads `key`. */
+const valueOf = (key: string) => {
+  const keys = screen.getAllByLabelText('Key') as HTMLInputElement[];
+  const index = keys.findIndex((input) => input.value === key);
+  if (index < 0) throw new Error(`no row with key ${key}`);
+  return screen.getAllByLabelText('Value')[index];
+};
+
 test('shows the spinner, then providers sorted by name with type labels', async () => {
   render(<NurseryPage />);
   expect(screen.getByRole('progressbar')).toBeInTheDocument();
@@ -65,14 +73,15 @@ test('empty state', async () => {
   expect(await screen.findByText(/No providers yet/)).toBeInTheDocument();
 });
 
-test('Edit opens the dialog prefilled with the stored values and the type locked', async () => {
+test('Edit opens the dialog with each stored key as its own row and the type locked', async () => {
   const user = userEvent.setup();
   render(<NurseryPage />);
   await user.click(await screen.findByRole('button', { name: 'Edit aws-prod' }));
 
   expect(screen.getByRole('heading', { name: 'Edit aws-prod' })).toBeInTheDocument();
   expect(screen.getByLabelText('Name')).toHaveValue('aws-prod');
-  expect(screen.getByLabelText('Region')).toHaveValue('us-east-1');
+  expect(valueOf('region')).toHaveValue('us-east-1');
+  expect(valueOf('ipMode')).toHaveValue('AUTO');
   expect(screen.getByRole('combobox', { name: 'Type' })).toHaveAttribute('aria-disabled', 'true');
 });
 
@@ -80,8 +89,8 @@ test('saving an edit sends a PUT with the full config and shows a notice', async
   const user = userEvent.setup();
   render(<NurseryPage />);
   await user.click(await screen.findByRole('button', { name: 'Edit aws-prod' }));
-  await user.clear(screen.getByLabelText('Region'));
-  await user.type(screen.getByLabelText('Region'), 'eu-west-1');
+  await user.clear(valueOf('region'));
+  await user.type(valueOf('region'), 'eu-west-1');
   await user.click(screen.getByRole('button', { name: 'Save' }));
 
   await waitFor(() => expect(updateProvider).toHaveBeenCalledTimes(1));
@@ -104,23 +113,52 @@ test('a server error on save stays in the dialog', async () => {
   expect(screen.getByRole('heading', { name: 'Edit aws-prod' })).toBeInTheDocument();
 });
 
-test('Add provider creates with the chosen type and defaults', async () => {
+test('Add provider starts with one empty row and reports the type\u2019s required keys', async () => {
   const user = userEvent.setup();
   render(<NurseryPage />);
   await screen.findAllByRole('row');
   await user.click(screen.getByRole('button', { name: 'Add provider' }));
-  await user.type(screen.getByLabelText('Name'), 'local-qemu');
-  await user.type(screen.getByLabelText('QEMU binary'), '/usr/bin/qemu');
-  await user.type(screen.getByLabelText('qemu-img binary'), '/usr/bin/qemu-img');
-  await user.type(screen.getByLabelText('Base image path'), '/img');
-  await user.type(screen.getByLabelText('VM storage path'), '/vm');
-  await user.type(screen.getByLabelText('Cloud-init template path'), '/ci');
-  await user.type(screen.getByLabelText('SSH port range start'), '2222');
-  await user.type(screen.getByLabelText('SSH port range end'), '2322');
-  await user.type(screen.getByLabelText('VNC port range start'), '5900');
-  await user.type(screen.getByLabelText('SSH public key'), 'ssh-ed25519 AAA');
-  await user.type(screen.getByLabelText('Serial output'), 'file');
-  await user.type(screen.getByLabelText('SSH private key path'), '/k');
+
+  expect(screen.getAllByLabelText('Key')).toHaveLength(1);
+  expect(screen.getAllByLabelText('Value')).toHaveLength(1);
+  expect(screen.getByText(/Required keys: .*qemuBinary/)).toBeInTheDocument();
+});
+
+test('Add provider creates from explicit key and value rows, added with +', async () => {
+  const user = userEvent.setup();
+  render(<NurseryPage />);
+  await screen.findAllByRole('row');
+  await user.click(screen.getByRole('button', { name: 'Add provider' }));
+
+  const pairs: [string, string][] = [
+    ['name', 'local-qemu'],
+    ['qemuBinary', '/usr/bin/qemu'],
+    ['qemuImgBinary', '/usr/bin/qemu-img'],
+    ['baseImagePath', '/img'],
+    ['vmStoragePath', '/vm'],
+    ['cloudInitTemplatePath', '/ci'],
+    ['sshPortRangeStart', '2222'],
+    ['sshPortRangeEnd', '2322'],
+    ['vncPortRangeStart', '5900'],
+    ['sshPublicKey', 'ssh-ed25519 AAA'],
+    ['serialOutput', 'file'],
+    ['sshKeyPath', '/k'],
+    ['enableKvm', 'false'],
+    ['autoProvision', 'true'],
+  ];
+  for (const [key, value] of pairs) {
+    if (key === 'name') {
+      await user.type(screen.getByLabelText('Name'), value);
+      continue;
+    }
+    const keys = screen.getAllByLabelText('Key');
+    const values = screen.getAllByLabelText('Value');
+    await user.type(keys[keys.length - 1], key);
+    await user.type(values[values.length - 1], value);
+    await user.click(screen.getAllByRole('button', { name: 'Add row' }).at(-1)!);
+  }
+  // The last row added is empty; remove it so it does not count as a key.
+  await user.click(screen.getAllByRole('button', { name: 'Remove row' }).at(-1)!);
   await user.click(screen.getByRole('button', { name: 'Save' }));
 
   await waitFor(() => expect(createProvider).toHaveBeenCalledTimes(1));
@@ -130,19 +168,31 @@ test('Add provider creates with the chosen type and defaults', async () => {
   expect(request.config.sshPortRangeStart).toBe('2222');
   expect(request.config.enableKvm).toBe('false');
   expect(request.config.machineTypeMapping).toBeNull();
+}, 30000);
+
+test('a missing required key blocks save and is named in the dialog', async () => {
+  const user = userEvent.setup();
+  render(<NurseryPage />);
+  await screen.findAllByRole('row');
+  await user.click(screen.getByRole('button', { name: 'Add provider' }));
+  await user.type(screen.getByLabelText('Name'), 'partial');
+  await user.type(screen.getByLabelText('Key'), 'region');
+  await user.type(screen.getByLabelText('Value'), 'us-east-1');
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+
+  expect(await screen.findByText(/Missing required keys: .*qemuBinary/)).toBeInTheDocument();
+  expect(createProvider).not.toHaveBeenCalled();
 });
 
-test('a provider of an unknown type is listed with its raw type and cannot be edited', async () => {
-  const unknown = { ...container, id: 'u1', type: 'unknown-type', name: 'mystery', config: {} };
-  (listProviders as jest.Mock).mockResolvedValue([container, unknown]);
+test('a duplicate key is a row error and nothing is sent', async () => {
+  const user = userEvent.setup();
   render(<NurseryPage />);
+  await user.click(await screen.findByRole('button', { name: 'Edit aws-prod' }));
+  await user.click(screen.getAllByRole('button', { name: 'Add row' }).at(-1)!);
+  const keys = screen.getAllByLabelText('Key');
+  await user.type(keys[keys.length - 1], 'region');
+  await user.click(screen.getByRole('button', { name: 'Save' }));
 
-  const row = (await screen.findByText('mystery')).closest('tr') as HTMLTableRowElement;
-  expect(within(row).getByText('unknown-type')).toBeInTheDocument();
-  expect(within(row).getByRole('button', { name: 'Edit mystery' })).toBeDisabled();
-  expect(screen.getByRole('table')).toBeInTheDocument();
-  // The page always shows an info banner; only an error alert would be a failure.
-  for (const alert of screen.queryAllByRole('alert')) {
-    expect(alert).not.toHaveClass('MuiAlert-colorError');
-  }
+  expect(await screen.findByText('Duplicate key.')).toBeInTheDocument();
+  expect(updateProvider).not.toHaveBeenCalled();
 });

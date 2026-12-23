@@ -143,3 +143,17 @@ test('machineTypeMapping values must have the shape the type binds', () => {
   expect(mappingError(ec2, '{"2": "t3.small"}')).toBeUndefined();
   expect(mappingError(ec2, '{"2": {"a": "b"}}')).toBe('Each CPU count needs a text value.');
 });
+
+test('user-defined keys are sent as text and blank ones are dropped', () => {
+  const values = { ...filled(container), extraSetting: ' on ', emptyOne: '   ' };
+  const { config, errors } = buildConfig(container, { ...values, workspaceRoot: '', engineUrl: '', machineTypeMapping: '' });
+  expect(errors).toEqual({});
+  expect(config?.extraSetting).toBe('on');
+  expect(config).not.toHaveProperty('emptyOne');
+});
+
+test('unknown keys on a stored config survive toFormValues', () => {
+  const values = toFormValues(container, { workspaceRoot: null, engineUrl: null, machineTypeMapping: null, legacyFlag: 'yes', count: 3 });
+  expect(values.legacyFlag).toBe('yes');
+  expect(values.count).toBe('3');
+});

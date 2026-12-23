@@ -78,7 +78,6 @@ export const PROVIDER_SCHEMAS: Record<ProviderTypeId, ProviderTypeSchema> = {
         label: 'SSH private key path',
         kind: 'text',
         nullable: true,
-        helper: 'Blank sends null.',
       },
     ],
   },
@@ -183,3 +182,37 @@ export const PROVIDER_SCHEMAS: Record<ProviderTypeId, ProviderTypeSchema> = {
     ],
   },
 };
+
+/**
+ * Hint text for a key-value row: the field's own helper, the expected kind, and what a
+ * blank value means. Shown under the value input for every known key.
+ */
+export function hintFor(field: ProviderField): string {
+  const parts: string[] = [];
+  if (field.helper) parts.push(field.helper);
+  switch (field.kind) {
+    case 'int':
+      parts.push('Whole number.');
+      break;
+    case 'bool':
+      parts.push('true or false.');
+      break;
+    case 'enum':
+      parts.push(`One of ${(field.options ?? []).join(', ')}.`);
+      break;
+    case 'json':
+      parts.push('JSON object.');
+      break;
+    case 'text':
+      break;
+  }
+  if (field.blankAllowed) parts.push('Blank sends an empty string.');
+  else if (field.nullable) parts.push('Blank sends null.');
+  else parts.push('Required.');
+  return parts.join(' ');
+}
+
+/** Keys the server requires: not nullable and not blank-allowed. */
+export function requiredKeys(schema: ProviderTypeSchema): string[] {
+  return schema.fields.filter((f) => !f.nullable && !f.blankAllowed).map((f) => f.key);
+}

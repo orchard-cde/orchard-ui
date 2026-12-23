@@ -62,6 +62,12 @@ export function toFormValues(
       values[field.key] = String(raw);
     }
   }
+  // Keys the schema does not know are kept as text, so they survive an edit.
+  const known = new Set(schema.fields.map((field) => field.key));
+  for (const [key, raw] of Object.entries(config)) {
+    if (known.has(key)) continue;
+    values[key] = raw === null || raw === undefined ? '' : typeof raw === 'string' ? raw : JSON.stringify(raw);
+  }
   return values;
 }
 
@@ -110,6 +116,13 @@ export function buildConfig(
 ): { config: Record<string, unknown> | null; errors: FieldErrors } {
   const config: Record<string, unknown> = {};
   const errors: FieldErrors = {};
+
+  const known = new Set(schema.fields.map((field) => field.key));
+  for (const [key, value] of Object.entries(values)) {
+    if (known.has(key)) continue;
+    const text = value.trim();
+    if (text !== '') config[key] = text;
+  }
 
   for (const field of schema.fields) {
     const raw = (values[field.key] ?? '').trim();
