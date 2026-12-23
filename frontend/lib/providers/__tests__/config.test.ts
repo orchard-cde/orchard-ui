@@ -15,6 +15,7 @@ const filled = (schema: typeof qemu, overrides: Record<string, string> = {}) => 
 };
 
 const containerValues = {
+  defaultImage: 'mcr.microsoft.com/devcontainers/base:ubuntu',
   workspaceRoot: '',
   engineUrl: '',
   machineTypeMapping: '{"2": {"memoryMb": "4096"}}',
@@ -23,7 +24,12 @@ const containerValues = {
 test('blank nullable fields are sent as null', () => {
   const { config, errors } = buildConfig(container, containerValues);
   expect(errors).toEqual({});
-  expect(config).toEqual({ workspaceRoot: null, engineUrl: null, machineTypeMapping: { 2: { memoryMb: '4096' } } });
+  expect(config).toEqual({
+    defaultImage: 'mcr.microsoft.com/devcontainers/base:ubuntu',
+    workspaceRoot: null,
+    engineUrl: null,
+    machineTypeMapping: { 2: { memoryMb: '4096' } },
+  });
 });
 
 test('blank required field is an error and yields no config', () => {
@@ -89,6 +95,7 @@ test('json map must be an object with string leaves', () => {
 
 test('toFormValues round-trips a stored config', () => {
   const stored = {
+    defaultImage: 'mcr.microsoft.com/devcontainers/base:ubuntu',
     workspaceRoot: null,
     engineUrl: 'tcp://h:2375',
     machineTypeMapping: { '2': { memoryMb: '4096' } },

@@ -296,3 +296,13 @@ test('AWS region and account ID are required on save', async () => {
   expect(await screen.findByText('Required keys missing: accountId.')).toBeInTheDocument();
   expect(updateProvider).not.toHaveBeenCalled();
 });
+
+test('container providers require a default base image', async () => {
+  const user = userEvent.setup();
+  render(<NurseryPage />);
+  await user.click(await screen.findByRole('button', { name: 'Edit local' }));
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+
+  expect(await screen.findByText('Required keys missing: defaultImage.')).toBeInTheDocument();
+  expect(updateProvider).not.toHaveBeenCalled();
+});

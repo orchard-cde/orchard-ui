@@ -197,6 +197,13 @@ export const PROVIDER_SCHEMAS: Record<ProviderTypeId, ProviderTypeSchema> = {
     label: 'Container (local)',
     fields: [
       {
+        key: 'defaultImage',
+        label: 'Default base image',
+        kind: 'text',
+        required: true,
+        helper: 'Used for groves without a devcontainer.json or devfile. For example mcr.microsoft.com/devcontainers/base:ubuntu.',
+      },
+      {
         key: 'workspaceRoot',
         label: 'Workspace root',
         kind: 'text',
