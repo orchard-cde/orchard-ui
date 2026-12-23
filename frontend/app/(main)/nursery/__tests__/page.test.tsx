@@ -24,6 +24,7 @@ const ec2 = {
   name: 'aws-prod',
   config: {
     region: 'us-east-1',
+    accountId: '123456789012',
     amiId: 'ami-1',
     keyPairName: 'k',
     securityGroupId: 'sg',
@@ -282,4 +283,16 @@ test('the required machine types hint shows, and a blank value blocks save', asy
 
   expect(await screen.findByText('Required.', { selector: 'p' })).toBeInTheDocument();
   expect(createProvider).not.toHaveBeenCalled();
+});
+
+test('AWS region and account ID are required on save', async () => {
+  const { accountId: _omit, ...withoutAccount } = ec2.config;
+  (listProviders as jest.Mock).mockResolvedValue([{ ...ec2, config: withoutAccount }]);
+  const user = userEvent.setup();
+  render(<NurseryPage />);
+  await user.click(await screen.findByRole('button', { name: 'Edit aws-prod' }));
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+
+  expect(await screen.findByText('Required keys missing: accountId.')).toBeInTheDocument();
+  expect(updateProvider).not.toHaveBeenCalled();
 });

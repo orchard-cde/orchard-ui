@@ -63,6 +63,7 @@ export default function ProviderDialog({ open, onClose, onSaved, existing }: Pro
   const [nameError, setNameError] = useState<string | null>(null);
   const [rowErrors, setRowErrors] = useState<RowErrors>({});
   const [machineError, setMachineError] = useState<string | null>(null);
+  const [missingError, setMissingError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -96,6 +97,7 @@ export default function ProviderDialog({ open, onClose, onSaved, existing }: Pro
     setNameError(null);
     setRowErrors({});
     setMachineError(null);
+    setMissingError(null);
     setError(null);
   }, [open, existing?.id]);
 
@@ -177,9 +179,14 @@ export default function ProviderDialog({ open, onClose, onSaved, existing }: Pro
       const id = idByKey.get(key);
       if (id !== undefined) errors[id] = message;
     }
+    // A required key with no row cannot show its error on a row, so it is listed for the whole form.
+    const missing = Object.entries(built.errors)
+      .map(([key]) => key)
+      .filter((key) => !idByKey.has(key) && (!machineField || key !== machineField.key));
     setRowErrors(errors);
     setMachineError(machineProblem);
-    if (nameProblem || machineProblem || built.config === null || Object.keys(errors).length > 0) {
+    setMissingError(missing.length > 0 ? `Required keys missing: ${missing.join(', ')}.` : null);
+    if (nameProblem || machineProblem || built.config === null || Object.keys(errors).length > 0 || missing.length > 0) {
       return;
     }
 
@@ -272,6 +279,7 @@ export default function ProviderDialog({ open, onClose, onSaved, existing }: Pro
             <DialogContent>
               <Box display="flex" flexDirection="column" gap={3} sx={{ pt: 1 }}>
                 {error && <Alert severity="error">{error}</Alert>}
+                {missingError && <Alert severity="error">{missingError}</Alert>}
                 <TextField
                   label="Name"
                   value={name}

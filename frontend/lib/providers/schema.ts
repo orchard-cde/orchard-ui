@@ -92,7 +92,20 @@ export const PROVIDER_SCHEMAS: Record<ProviderTypeId, ProviderTypeSchema> = {
   'aws-ec2': {
     label: 'AWS EC2',
     fields: [
-      { key: 'region', label: 'Region', kind: 'text', helper: 'For example us-east-1.' },
+      {
+        key: 'region',
+        label: 'Region',
+        kind: 'text',
+        required: true,
+        helper: 'For example us-east-1.',
+      },
+      {
+        key: 'accountId',
+        label: 'AWS account ID',
+        kind: 'text',
+        required: true,
+        helper: 'The 12-digit account the instances are launched in.',
+      },
       { key: 'amiId', label: 'AMI ID', kind: 'text' },
       { key: 'keyPairName', label: 'Key pair name', kind: 'text' },
       { key: 'securityGroupId', label: 'Security group ID', kind: 'text' },
