@@ -16,13 +16,8 @@ import { Minus, Plus } from 'lucide-react';
 import Button from '@/components/common/Button';
 import { createProvider, updateProvider } from '@/lib/api/providers';
 import { errorMessage } from '@/lib/errorMessage';
-import { buildConfig, toFormValues, type FormValues } from '@/lib/providers/config';
-import {
-  PROVIDER_SCHEMAS,
-  PROVIDER_TYPE_ORDER,
-  hintFor,
-  requiredKeys,
-} from '@/lib/providers/schema';
+import { buildConfig, type FormValues } from '@/lib/providers/config';
+import { PROVIDER_SCHEMAS, PROVIDER_TYPE_ORDER, hintFor } from '@/lib/providers/schema';
 import type { ProviderInstance, ProviderTypeId } from '@/types/orchard';
 
 export interface ProviderDialogProps {
@@ -46,48 +41,60 @@ type RowErrors = Record<number, string>;
 const NAME_MAX = 255;
 const DEFAULT_TYPE = PROVIDER_TYPE_ORDER[0];
 
+/** A stored value as the text the form shows: strings as-is, null as blank, anything else as JSON. */
+const valueText = (raw: unknown): string =>
+  raw === null || raw === undefined ? '' : typeof raw === 'string' ? raw : JSON.stringify(raw);
+
 export default function ProviderDialog({ open, onClose, onSaved, existing }: ProviderDialogProps) {
   const nextId = useRef(0);
   const newRow = (key = '', value = ''): Row => ({ id: nextId.current++, key, value });
 
-  const rowsFromValues = (values: FormValues): Row[] =>
-    Object.entries(values).map(([key, value]) => newRow(key, value));
-
   const [name, setName] = useState('');
   const [type, setType] = useState<ProviderTypeId>(DEFAULT_TYPE);
   const [rows, setRows] = useState<Row[]>([]);
+  const [machineText, setMachineText] = useState('');
   const [nameError, setNameError] = useState<string | null>(null);
   const [rowErrors, setRowErrors] = useState<RowErrors>({});
-  const [formError, setFormError] = useState<string | null>(null);
+  const [machineError, setMachineError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const schema = PROVIDER_SCHEMAS[type];
+  const machineField = schema.fields.find((field) => field.standalone);
+  const knownKeys = schema.fields.filter((field) => !field.standalone).map((field) => field.key);
+  const editing = existing !== undefined;
 
   useEffect(() => {
     if (!open) return;
     if (existing) {
+      const typeSchema = PROVIDER_SCHEMAS[existing.type];
+      const standalone = typeSchema.fields.find((field) => field.standalone)?.key;
       setName(existing.name);
       setType(existing.type);
-      setRows(rowsFromValues(toFormValues(PROVIDER_SCHEMAS[existing.type], existing.config)));
+      setRows(
+        Object.entries(existing.config)
+          .filter(([key]) => key !== standalone)
+          .map(([key, value]) => newRow(key, valueText(value)))
+      );
+      setMachineText(standalone ? valueText(existing.config[standalone]) : '');
     } else {
       setName('');
       setType(DEFAULT_TYPE);
       setRows([newRow()]);
+      setMachineText('');
     }
     setNameError(null);
     setRowErrors({});
-    setFormError(null);
+    setMachineError(null);
     setError(null);
   }, [open, existing?.id]);
-
-  const schema = PROVIDER_SCHEMAS[type];
-  const knownKeys = schema.fields.map((field) => field.key);
-  const editing = existing !== undefined;
 
   const handleTypeChange = (next: ProviderTypeId) => {
     setType(next);
     setRows([newRow()]);
+    setMachineText('');
     setRowErrors({});
-    setFormError(null);
+    setMachineError(null);
   };
 
   const updateRow = (id: number, patch: Partial<Pick<Row, 'key' | 'value'>>) => {
@@ -126,7 +133,7 @@ export default function ProviderDialog({ open, onClose, onSaved, existing }: Pro
         : null;
     setNameError(nameProblem);
 
-    // Blank and duplicate keys are row errors; the rest goes through the schema check.
+    // Blank and duplicate keys are row errors. The machine types field is not a row: its key is reserved.
     const errors: RowErrors = {};
     const idByKey = new Map<string, number>();
     const values: FormValues = {};
@@ -136,6 +143,10 @@ export default function ProviderDialog({ open, onClose, onSaved, existing }: Pro
         if (row.value.trim() !== '') errors[row.id] = 'Enter a key for this value.';
         continue;
       }
+      if (machineField && key === machineField.key) {
+        errors[row.id] = 'Use the Machine types field for this.';
+        continue;
+      }
       if (idByKey.has(key)) {
         errors[row.id] = 'Duplicate key.';
         continue;
@@ -143,17 +154,21 @@ export default function ProviderDialog({ open, onClose, onSaved, existing }: Pro
       idByKey.set(key, row.id);
       values[key] = row.value;
     }
-
-    const missing = requiredKeys(schema).filter((key) => !idByKey.has(key));
-    setFormError(missing.length > 0 ? `Missing required keys: ${missing.join(', ')}.` : null);
+    if (machineField) values[machineField.key] = machineText;
 
     const built = buildConfig(schema, values);
+    let machineProblem: string | null = null;
     for (const [key, message] of Object.entries(built.errors)) {
+      if (machineField && key === machineField.key) {
+        machineProblem = message;
+        continue;
+      }
       const id = idByKey.get(key);
       if (id !== undefined) errors[id] = message;
     }
     setRowErrors(errors);
-    if (nameProblem || missing.length > 0 || built.config === null || Object.keys(errors).length > 0) {
+    setMachineError(machineProblem);
+    if (nameProblem || machineProblem || built.config === null || Object.keys(errors).length > 0) {
       return;
     }
 
@@ -176,7 +191,7 @@ export default function ProviderDialog({ open, onClose, onSaved, existing }: Pro
   };
 
   const renderRow = (row: Row) => {
-    const field = schema.fields.find((f) => f.key === row.key.trim());
+    const field = schema.fields.find((f) => !f.standalone && f.key === row.key.trim());
     const rowError = rowErrors[row.id];
     const helper = rowError ?? (field ? hintFor(field) : undefined);
     return (
@@ -189,12 +204,7 @@ export default function ProviderDialog({ open, onClose, onSaved, existing }: Pro
           disabled={saving}
           sx={{ width: 240, flexShrink: 0 }}
           renderInput={(params) => (
-            <TextField
-              {...params}
-              label="Key"
-              error={Boolean(rowError) && !row.key.trim()}
-              helperText={field?.label}
-            />
+            <TextField {...params} label="Key" helperText={field?.label} />
           )}
         />
         <TextField
@@ -233,7 +243,6 @@ export default function ProviderDialog({ open, onClose, onSaved, existing }: Pro
             <DialogContent>
               <Box display="flex" flexDirection="column" gap={3} sx={{ pt: 1 }}>
                 {error && <Alert severity="error">{error}</Alert>}
-                {formError && <Alert severity="error">{formError}</Alert>}
                 <TextField
                   label="Name"
                   value={name}
@@ -253,11 +262,7 @@ export default function ProviderDialog({ open, onClose, onSaved, existing }: Pro
                   value={type}
                   onChange={(e) => handleTypeChange(e.target.value as ProviderTypeId)}
                   disabled={saving || editing}
-                  helperText={
-                    editing
-                      ? "A provider's type can't be changed."
-                      : `Required keys: ${requiredKeys(schema).join(', ')}.`
-                  }
+                  helperText={editing ? "A provider's type can't be changed." : undefined}
                   fullWidth
                 >
                   {PROVIDER_TYPE_ORDER.map((option) => (
@@ -266,6 +271,23 @@ export default function ProviderDialog({ open, onClose, onSaved, existing }: Pro
                     </MenuItem>
                   ))}
                 </TextField>
+                {machineField && (
+                  <TextField
+                    label="Machine types"
+                    value={machineText}
+                    onChange={(e) => {
+                      setMachineText(e.target.value);
+                      setMachineError(null);
+                    }}
+                    disabled={saving}
+                    error={Boolean(machineError)}
+                    helperText={machineError ?? hintFor(machineField)}
+                    multiline
+                    minRows={4}
+                    fullWidth
+                    slotProps={{ htmlInput: { style: { fontFamily: 'monospace' } } }}
+                  />
+                )}
                 <Box display="flex" flexDirection="column" gap={2}>
                   {rows.map(renderRow)}
                 </Box>

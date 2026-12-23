@@ -113,7 +113,7 @@ test('a server error on save stays in the dialog', async () => {
   expect(screen.getByRole('heading', { name: 'Edit aws-prod' })).toBeInTheDocument();
 });
 
-test('Add provider starts with one empty row and reports the type\u2019s required keys', async () => {
+test('Add provider starts with one empty row and a standalone Machine types field', async () => {
   const user = userEvent.setup();
   render(<NurseryPage />);
   await screen.findAllByRole('row');
@@ -121,7 +121,7 @@ test('Add provider starts with one empty row and reports the type\u2019s require
 
   expect(screen.getAllByLabelText('Key')).toHaveLength(1);
   expect(screen.getAllByLabelText('Value')).toHaveLength(1);
-  expect(screen.getByText(/Required keys: .*qemuBinary/)).toBeInTheDocument();
+  expect(screen.getByLabelText('Machine types')).toBeInTheDocument();
 });
 
 test('Add provider creates from explicit key and value rows, added with +', async () => {
@@ -170,17 +170,48 @@ test('Add provider creates from explicit key and value rows, added with +', asyn
   expect(request.config.machineTypeMapping).toBeNull();
 }, 30000);
 
-test('a missing required key blocks save and is named in the dialog', async () => {
+test('a key with no value is a row error and nothing is sent', async () => {
   const user = userEvent.setup();
   render(<NurseryPage />);
   await screen.findAllByRole('row');
   await user.click(screen.getByRole('button', { name: 'Add provider' }));
   await user.type(screen.getByLabelText('Name'), 'partial');
-  await user.type(screen.getByLabelText('Key'), 'region');
-  await user.type(screen.getByLabelText('Value'), 'us-east-1');
+  await user.type(screen.getByLabelText('Key'), 'qemuBinary');
   await user.click(screen.getByRole('button', { name: 'Save' }));
 
-  expect(await screen.findByText(/Missing required keys: .*qemuBinary/)).toBeInTheDocument();
+  expect(await screen.findByText('Required.')).toBeInTheDocument();
+  expect(createProvider).not.toHaveBeenCalled();
+});
+
+test('machine types are sent as the parsed mapping, and the reserved key is refused', async () => {
+  const user = userEvent.setup();
+  render(<NurseryPage />);
+  await screen.findAllByRole('row');
+  await user.click(screen.getByRole('button', { name: 'Add provider' }));
+  await user.type(screen.getByLabelText('Name'), 'small');
+  await user.type(
+    screen.getByLabelText('Machine types'),
+    '{{"2": {{"memoryMb": "4096", "diskGb": "40"}}'
+  );
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+
+  await waitFor(() => expect(createProvider).toHaveBeenCalledTimes(1));
+  const request = (createProvider as jest.Mock).mock.calls[0][0];
+  expect(request.config.machineTypeMapping).toEqual({ '2': { memoryMb: '4096', diskGb: '40' } });
+  expect(Object.keys(request.config)).toEqual(['machineTypeMapping']);
+}, 30000);
+
+test('a row keyed machineTypeMapping is refused in favour of the Machine types field', async () => {
+  const user = userEvent.setup();
+  render(<NurseryPage />);
+  await screen.findAllByRole('row');
+  await user.click(screen.getByRole('button', { name: 'Add provider' }));
+  await user.type(screen.getByLabelText('Name'), 'dup');
+  await user.type(screen.getByLabelText('Key'), 'machineTypeMapping');
+  await user.type(screen.getByLabelText('Value'), '{{}');
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+
+  expect(await screen.findByText('Use the Machine types field for this.')).toBeInTheDocument();
   expect(createProvider).not.toHaveBeenCalled();
 });
 

@@ -17,6 +17,8 @@ export interface ProviderField {
   label: string;
   kind: FieldKind;
   nullable?: boolean;
+  /** Rendered as its own input outside the key-value rows (e.g. machine types). */
+  standalone?: boolean;
   /** A blank value is sent as an empty string. */
   blankAllowed?: boolean;
   /** json fields only: every object key must be a whole number (the server binds Map<Integer, …>). */
@@ -62,6 +64,7 @@ export const PROVIDER_SCHEMAS: Record<ProviderTypeId, ProviderTypeSchema> = {
       { key: 'vncPortRangeStart', label: 'VNC port range start', kind: 'int' },
       {
         key: 'machineTypeMapping',
+        standalone: true,
         label: 'Machine types',
         kind: 'json',
         nullable: true,
@@ -91,6 +94,7 @@ export const PROVIDER_SCHEMAS: Record<ProviderTypeId, ProviderTypeSchema> = {
       { key: 'subnetId', label: 'Subnet ID', kind: 'text' },
       {
         key: 'machineTypeMapping',
+        standalone: true,
         label: 'Instance types',
         kind: 'json',
         nullable: true,
@@ -121,6 +125,7 @@ export const PROVIDER_SCHEMAS: Record<ProviderTypeId, ProviderTypeSchema> = {
       { key: 'location', label: 'Location', kind: 'text', helper: 'For example eastus.' },
       {
         key: 'machineTypeMapping',
+        standalone: true,
         label: 'VM sizes',
         kind: 'json',
         nullable: true,
@@ -137,6 +142,7 @@ export const PROVIDER_SCHEMAS: Record<ProviderTypeId, ProviderTypeSchema> = {
       { key: 'zone', label: 'Zone', kind: 'text', helper: 'For example us-central1-a.' },
       {
         key: 'machineTypeMapping',
+        standalone: true,
         label: 'Machine types',
         kind: 'json',
         nullable: true,
@@ -172,6 +178,7 @@ export const PROVIDER_SCHEMAS: Record<ProviderTypeId, ProviderTypeSchema> = {
       },
       {
         key: 'machineTypeMapping',
+        standalone: true,
         label: 'Machine types',
         kind: 'json',
         nullable: true,
@@ -212,7 +219,3 @@ export function hintFor(field: ProviderField): string {
   return parts.join(' ');
 }
 
-/** Keys the server requires: not nullable and not blank-allowed. */
-export function requiredKeys(schema: ProviderTypeSchema): string[] {
-  return schema.fields.filter((f) => !f.nullable && !f.blankAllowed).map((f) => f.key);
-}

@@ -125,7 +125,9 @@ export function buildConfig(
   }
 
   for (const field of schema.fields) {
-    const raw = (values[field.key] ?? '').trim();
+    // A key the user did not provide is left to the server's default.
+    if (!(field.key in values)) continue;
+    const raw = values[field.key].trim();
     if (raw === '') {
       if (field.blankAllowed) {
         config[field.key] = '';
