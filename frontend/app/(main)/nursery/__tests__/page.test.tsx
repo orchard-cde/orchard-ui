@@ -172,19 +172,6 @@ test('Add provider creates from explicit key and value rows, added with +', asyn
   expect(request.config.machineTypeMapping).toEqual({ '2': { memoryMb: '4096', diskGb: '40' } });
 }, 30000);
 
-test('a key with no value is a row error and nothing is sent', async () => {
-  const user = userEvent.setup();
-  render(<NurseryPage />);
-  await screen.findAllByRole('row');
-  await user.click(screen.getByRole('button', { name: 'Add provider' }));
-  await user.type(screen.getByLabelText('Name'), 'partial');
-  await user.type(screen.getByLabelText('Key'), 'qemuBinary');
-  await user.click(screen.getByRole('button', { name: 'Save' }));
-
-  expect((await screen.findAllByText('Required.')).length).toBeGreaterThan(0);
-  expect(createProvider).not.toHaveBeenCalled();
-});
-
 test('machine types are sent as the parsed mapping, and the reserved key is refused', async () => {
   const user = userEvent.setup();
   render(<NurseryPage />);
@@ -270,39 +257,29 @@ test('Replace clears a redacted value and the typed value is sent', async () => 
   expect((updateProvider as jest.Mock).mock.calls[0][1].config.secretAccessKey).toBe('NEWSECRET9999');
 });
 
-test('the required machine types hint shows, and a blank value blocks save', async () => {
+test('a key with a blank value is sent as null', async () => {
   const user = userEvent.setup();
   render(<NurseryPage />);
   await screen.findAllByRole('row');
   await user.click(screen.getByRole('button', { name: 'Add provider' }));
-
-  expect(screen.getByText(/Required for this type: machineTypeMapping/)).toBeInTheDocument();
-  expect(screen.getByText(/Required\./, { selector: 'p' })).toBeInTheDocument();
-  await user.type(screen.getByLabelText('Name'), 'no-machines');
+  await user.type(screen.getByLabelText('Name'), 'blank');
+  await user.type(screen.getByLabelText('Key'), 'amiId');
+  await user.type(screen.getByLabelText('Machine types'), '{{}');
   await user.click(screen.getByRole('button', { name: 'Save' }));
 
-  expect(await screen.findByText('Required.', { selector: 'p' })).toBeInTheDocument();
+  await waitFor(() => expect(createProvider).toHaveBeenCalledTimes(1));
+  expect((createProvider as jest.Mock).mock.calls[0][0].config).toEqual({ amiId: null, machineTypeMapping: {} });
+});
+
+test('invalid machine types JSON blocks save and is shown on the field', async () => {
+  const user = userEvent.setup();
+  render(<NurseryPage />);
+  await screen.findAllByRole('row');
+  await user.click(screen.getByRole('button', { name: 'Add provider' }));
+  await user.type(screen.getByLabelText('Name'), 'bad');
+  await user.type(screen.getByLabelText('Machine types'), '{{nope');
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+
+  expect(await screen.findByText('Not valid JSON.')).toBeInTheDocument();
   expect(createProvider).not.toHaveBeenCalled();
-});
-
-test('AWS region and account ID are required on save', async () => {
-  const { accountId: _omit, ...withoutAccount } = ec2.config;
-  (listProviders as jest.Mock).mockResolvedValue([{ ...ec2, config: withoutAccount }]);
-  const user = userEvent.setup();
-  render(<NurseryPage />);
-  await user.click(await screen.findByRole('button', { name: 'Edit aws-prod' }));
-  await user.click(screen.getByRole('button', { name: 'Save' }));
-
-  expect(await screen.findByText('Required keys missing: accountId.')).toBeInTheDocument();
-  expect(updateProvider).not.toHaveBeenCalled();
-});
-
-test('container providers require a default base image', async () => {
-  const user = userEvent.setup();
-  render(<NurseryPage />);
-  await user.click(await screen.findByRole('button', { name: 'Edit local' }));
-  await user.click(screen.getByRole('button', { name: 'Save' }));
-
-  expect(await screen.findByText('Required keys missing: defaultImage.')).toBeInTheDocument();
-  expect(updateProvider).not.toHaveBeenCalled();
 });
