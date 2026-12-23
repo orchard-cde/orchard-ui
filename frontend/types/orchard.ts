@@ -134,3 +134,25 @@ export interface CreateBeeRequest {
   version?: string;
   configOverrides?: Record<string, string>;
 }
+
+export type ProviderTypeId =
+  | 'qemu-local'
+  | 'aws-ec2'
+  | 'azure-vm'
+  | 'gcp-compute'
+  | 'container';
+
+export interface ProviderInstance {
+  id: string;
+  type: ProviderTypeId;
+  name: string;
+  config: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProviderInstanceRequest {
+  name: string;
+  type: ProviderTypeId;
+  config: Record<string, unknown>;
+}
