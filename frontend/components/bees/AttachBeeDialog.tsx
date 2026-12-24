@@ -26,6 +26,13 @@ export default function AttachBeeDialog({ open, onClose, groveId }: AttachBeeDia
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const resetForm = () => {
+    setSelectedType(null);
+    setVersion('');
+    setConfigValues({});
+    setError(null);
+  };
+
   const handleAttach = async () => {
     if (!selectedType) return;
     setLoading(true);
@@ -36,6 +43,8 @@ export default function AttachBeeDialog({ open, onClose, groveId }: AttachBeeDia
         version: version || undefined,
         configOverrides: Object.keys(configValues).length > 0 ? configValues : undefined,
       });
+      // Clear the choices so a later attach does not reuse this bee's type, version or mode.
+      resetForm();
       onClose();
     } catch (e) {
       setError(
@@ -50,10 +59,7 @@ export default function AttachBeeDialog({ open, onClose, groveId }: AttachBeeDia
 
   const handleClose = () => {
     if (!loading) {
-      setSelectedType(null);
-      setVersion('');
-      setConfigValues({});
-      setError(null);
+      resetForm();
       onClose();
     }
   };
