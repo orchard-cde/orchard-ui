@@ -53,8 +53,11 @@ export default function NurseryPage() {
     void load(true);
   }, [load]);
 
-  const handleSaved = (name: string) => {
-    setNotice(dialog?.mode === 'edit' ? `${name} updated` : `${name} added`);
+  // The saved provider goes into the list at once, so a failed refresh cannot show the pre-save
+  // config. The refresh that follows supersedes any fetch that started before the save.
+  const handleSaved = (saved: ProviderInstance) => {
+    setProviders((prev) => (prev ? [...prev.filter((p) => p.id !== saved.id), saved].sort(byName) : prev));
+    setNotice(dialog?.mode === 'edit' ? `${saved.name} updated` : `${saved.name} added`);
     void load(false);
   };
 

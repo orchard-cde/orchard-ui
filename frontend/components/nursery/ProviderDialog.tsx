@@ -24,7 +24,8 @@ import type { ProviderInstance, ProviderTypeId } from '@/types/orchard';
 export interface ProviderDialogProps {
   open: boolean;
   onClose: () => void;
-  onSaved: (name: string) => void;
+  /** Called with the server's saved provider, before the dialog closes. */
+  onSaved: (saved: ProviderInstance) => void;
   /** Present when editing; absent when adding. */
   existing?: ProviderInstance;
 }
@@ -37,6 +38,8 @@ interface Row {
   /** A stored sensitive value: shown redacted and sent unchanged unless replaced. */
   locked?: boolean;
   stored?: string;
+  /** A stored non-string value (object, number, boolean) shown as JSON text; sent back as stored unless edited. */
+  raw?: { value: unknown; text: string };
 }
 
 /** Row errors keyed by row id. */
@@ -78,7 +81,11 @@ export default function ProviderDialog({ open, onClose, onSaved, existing }: Pro
         Object.entries(existing.config)
           .filter(([key]) => key !== MACHINE_TYPES_KEY)
           .map(([key, value]) => {
-            if (!isSensitiveKey(existing.type, key)) return newRow(key, valueText(value));
+            if (!isSensitiveKey(existing.type, key)) {
+              const text = valueText(value);
+              const isText = typeof value === 'string' || value === null || value === undefined;
+              return isText ? newRow(key, text) : { ...newRow(key, text), raw: { value, text } };
+            }
             return { ...newRow(key, ''), locked: true, stored: valueText(value) };
           })
       );
@@ -174,13 +181,17 @@ export default function ProviderDialog({ open, onClose, onSaved, existing }: Pro
     setSaving(true);
     setError(null);
     try {
-      const request = { name: trimmed, type, config: built.config };
-      if (existing) {
-        await updateProvider(existing.id, request);
-      } else {
-        await createProvider(request);
+      // A stored non-string value the user did not edit goes back exactly as stored.
+      const config = built.config;
+      for (const row of rows) {
+        const key = row.key.trim();
+        if (row.raw && key !== '' && row.value === row.raw.text) config[key] = row.raw.value;
       }
-      onSaved(trimmed);
+      const request = { name: trimmed, type, config };
+      const saved = existing
+        ? await updateProvider(existing.id, request)
+        : await createProvider(request);
+      onSaved(saved);
       onClose();
     } catch (e) {
       setError(errorMessage(e));

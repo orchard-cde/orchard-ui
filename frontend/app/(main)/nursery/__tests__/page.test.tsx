@@ -283,3 +283,50 @@ test('invalid machine types JSON blocks save and is shown on the field', async (
   expect(await screen.findByText('Not valid JSON.')).toBeInTheDocument();
   expect(createProvider).not.toHaveBeenCalled();
 });
+
+test('a second edit after a save sends the saved secret even when the refresh fails', async () => {
+  const secret = { ...ec2, config: { ...ec2.config, secretAccessKey: 'OLDSECRET1234' } };
+  (listProviders as jest.Mock)
+    .mockResolvedValueOnce([secret])
+    .mockRejectedValue({ message: 'offline' });
+  (updateProvider as jest.Mock).mockImplementation(async (_id, req) => ({ ...secret, config: req.config }));
+  const user = userEvent.setup();
+  render(<NurseryPage />);
+
+  await user.click(await screen.findByRole('button', { name: 'Edit aws-prod' }));
+  await user.click(screen.getByRole('button', { name: 'Replace' }));
+  await user.type(screen.getByLabelText('Value', { selector: 'input[type="password"]' }), 'NEWSECRET9999');
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(updateProvider).toHaveBeenCalledTimes(1));
+
+  await user.click(await screen.findByRole('button', { name: 'Edit aws-prod' }));
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(updateProvider).toHaveBeenCalledTimes(2));
+  expect((updateProvider as jest.Mock).mock.calls[1][1].config.secretAccessKey).toBe('NEWSECRET9999');
+}, 30000);
+
+test('an untouched nested value under an unknown key is sent back as stored', async () => {
+  const withTags = { ...container, config: { ...container.config, tags: { a: 'b' } } };
+  (listProviders as jest.Mock).mockResolvedValue([withTags]);
+  const user = userEvent.setup();
+  render(<NurseryPage />);
+  await user.click(await screen.findByRole('button', { name: 'Edit local' }));
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+
+  await waitFor(() => expect(updateProvider).toHaveBeenCalledTimes(1));
+  expect((updateProvider as jest.Mock).mock.calls[0][1].config.tags).toEqual({ a: 'b' });
+});
+
+test('an edited nested value under an unknown key is sent as the typed text', async () => {
+  const withTags = { ...container, config: { ...container.config, tags: { a: 'b' } } };
+  (listProviders as jest.Mock).mockResolvedValue([withTags]);
+  const user = userEvent.setup();
+  render(<NurseryPage />);
+  await user.click(await screen.findByRole('button', { name: 'Edit local' }));
+  await user.clear(valueOf('tags'));
+  await user.type(valueOf('tags'), 'plain');
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+
+  await waitFor(() => expect(updateProvider).toHaveBeenCalledTimes(1));
+  expect((updateProvider as jest.Mock).mock.calls[0][1].config.tags).toBe('plain');
+});
