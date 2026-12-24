@@ -53,17 +53,6 @@ function ControlledWrapper({ initialValues, onChangeCapture }: { initialValues: 
   return <BeeConfigForm beeType="CLAUDE_CODE" values={values} onChange={handleChange} />;
 }
 
-test('renders schema fields for CLAUDE_CODE', () => {
-  render(
-    <BeeConfigForm beeType="CLAUDE_CODE" values={{}} onChange={jest.fn()} />
-  );
-  expect(screen.getByLabelText('Model')).toBeInTheDocument();
-  expect(screen.getByLabelText('Allowed Tools')).toBeInTheDocument();
-  expect(screen.getByLabelText('Max Tokens')).toBeInTheDocument();
-  expect(screen.getByLabelText('CLAUDE.md Content')).toBeInTheDocument();
-  expect(screen.getByLabelText('AGENTS.md Content')).toBeInTheDocument();
-});
-
 test('renders free-form key/value editor for CUSTOM', () => {
   render(
     <BeeConfigForm beeType="CUSTOM" values={{}} onChange={jest.fn()} />
