@@ -10,7 +10,7 @@ import Typography from '@mui/material/Typography';
 import Box from '@mui/material/Box';
 import { Plus, Trash2 } from 'lucide-react';
 import type { BeeType } from '@/types/orchard';
-import { BEE_TYPE_SCHEMAS } from './BeeConfigSchema';
+import { schemaFor } from './BeeConfigSchema';
 
 interface BeeConfigFormProps {
   beeType: BeeType;
@@ -20,10 +20,11 @@ interface BeeConfigFormProps {
 
 export default function BeeConfigForm({ beeType, values, onChange }: BeeConfigFormProps) {
   // TODO: Fix state hydration for CUSTOM type (kvPairs) when values prop changes.
-  const schema = BEE_TYPE_SCHEMAS[beeType];
+  const schema = schemaFor(beeType);
   const [kvPairs, setKvPairs] = useState<Array<{ key: string; value: string }>>([]);
 
-  if (beeType === 'CUSTOM') {
+  // Free-form editor for CUSTOM and for any type the schema map does not know.
+  if (schema.fields.length === 0) {
     const handleAddPair = () => {
       const newPairs = [...kvPairs, { key: '', value: '' }];
       setKvPairs(newPairs);

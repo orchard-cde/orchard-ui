@@ -54,6 +54,8 @@ export const BEE_TYPE_SCHEMAS: Record<BeeType, BeeTypeConfig> = {
     icon: 'Terminal',
     fields: [
       { key: 'model', label: 'Model', type: 'text' },
+      // "mode" is the cross-adapter convention (bee-architecture.md §2.3): headless is the default.
+      { key: 'mode', label: 'Mode', type: 'select', options: ['headless', 'interactive'], defaultValue: 'headless' },
     ],
   },
   CUSTOM: {
@@ -62,3 +64,8 @@ export const BEE_TYPE_SCHEMAS: Record<BeeType, BeeTypeConfig> = {
     fields: [],
   },
 };
+
+/** Schema for a bee type; types without an entry (e.g. added server-side first) get the free-form CUSTOM schema. */
+export function schemaFor(beeType: BeeType): BeeTypeConfig {
+  return BEE_TYPE_SCHEMAS[beeType] ?? BEE_TYPE_SCHEMAS.CUSTOM;
+}
