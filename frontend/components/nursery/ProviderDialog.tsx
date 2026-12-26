@@ -157,7 +157,9 @@ export default function ProviderDialog({ open, onClose, onSaved, existing }: Pro
         continue;
       }
       if (key === MACHINE_TYPES_KEY) {
-        errors[row.id] = 'Use the Machine types field for this.';
+        errors[row.id] = schema.machineTypes
+          ? 'Use the Machine types field for this.'
+          : 'This provider type has no machine types.';
         continue;
       }
       if (idByKey.has(key)) {
@@ -168,7 +170,7 @@ export default function ProviderDialog({ open, onClose, onSaved, existing }: Pro
       // A locked sensitive row sends its stored value, which the form never displayed in full.
       values[key] = row.locked && isSensitiveKey(type, key) ? (row.stored ?? '') : row.value;
     }
-    values[MACHINE_TYPES_KEY] = machineText;
+    if (schema.machineTypes) values[MACHINE_TYPES_KEY] = machineText;
 
     const built = buildConfig(values);
     const machineProblem = built.errors[MACHINE_TYPES_KEY] ?? null;
@@ -289,21 +291,23 @@ export default function ProviderDialog({ open, onClose, onSaved, existing }: Pro
                     </MenuItem>
                   ))}
                 </TextField>
-                <TextField
-                  label="Machine types"
-                  value={machineText}
-                  onChange={(e) => {
-                    setMachineText(e.target.value);
-                    setMachineError(null);
-                  }}
-                  disabled={saving}
-                  error={Boolean(machineError)}
-                  helperText={machineError ?? undefined}
-                  multiline
-                  minRows={4}
-                  fullWidth
-                  slotProps={{ htmlInput: { style: { fontFamily: 'monospace' } } }}
-                />
+                {schema.machineTypes && (
+                  <TextField
+                    label="Machine types"
+                    value={machineText}
+                    onChange={(e) => {
+                      setMachineText(e.target.value);
+                      setMachineError(null);
+                    }}
+                    disabled={saving}
+                    error={Boolean(machineError)}
+                    helperText={machineError ?? undefined}
+                    multiline
+                    minRows={4}
+                    fullWidth
+                    slotProps={{ htmlInput: { style: { fontFamily: 'monospace' } } }}
+                  />
+                )}
                 <Box display="flex" flexDirection="column" gap={2}>
                   {rows.map(renderRow)}
                 </Box>

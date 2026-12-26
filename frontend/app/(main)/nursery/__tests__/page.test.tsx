@@ -330,3 +330,65 @@ test('an edited nested value under an unknown key is sent as the typed text', as
   await waitFor(() => expect(updateProvider).toHaveBeenCalledTimes(1));
   expect((updateProvider as jest.Mock).mock.calls[0][1].config.tags).toBe('plain');
 });
+
+test('adding a Kubernetes provider offers no machine types and sends none', async () => {
+  const user = userEvent.setup();
+  render(<NurseryPage />);
+  await screen.findAllByRole('row');
+  await user.click(screen.getByRole('button', { name: 'Add provider' }));
+  await user.click(screen.getByRole('combobox', { name: 'Type' }));
+  await user.click(screen.getByRole('option', { name: 'Kubernetes' }));
+  expect(screen.queryByLabelText('Machine types')).not.toBeInTheDocument();
+
+  await user.type(screen.getByLabelText('Name'), 'cluster');
+  await user.type(screen.getByLabelText('Key'), 'namespace');
+  await user.type(screen.getByLabelText('Value'), 'orchard-groves');
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+
+  await waitFor(() => expect(createProvider).toHaveBeenCalledTimes(1));
+  expect((createProvider as jest.Mock).mock.calls[0][0]).toEqual({
+    name: 'cluster',
+    type: 'kubernetes',
+    config: { namespace: 'orchard-groves' },
+  });
+}, 30000);
+
+test('editing a Kubernetes provider sends its stored keys and no machine types', async () => {
+  const user = userEvent.setup();
+  const cluster = {
+    id: 'k1',
+    type: 'kubernetes',
+    name: 'cluster',
+    config: { namespace: 'orchard-groves', storageClass: null, readyTimeoutSeconds: '300' },
+    createdAt: stamp,
+    updatedAt: stamp,
+  };
+  (listProviders as jest.Mock).mockResolvedValue([cluster]);
+  (updateProvider as jest.Mock).mockResolvedValue(cluster);
+  render(<NurseryPage />);
+  await user.click(await screen.findByRole('button', { name: 'Edit cluster' }));
+  expect(screen.queryByLabelText('Machine types')).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+
+  await waitFor(() => expect(updateProvider).toHaveBeenCalledTimes(1));
+  expect((updateProvider as jest.Mock).mock.calls[0][1].config).toStrictEqual({
+    namespace: 'orchard-groves',
+    storageClass: null,
+    readyTimeoutSeconds: '300',
+  });
+}, 30000);
+
+test('a machineTypeMapping row on a Kubernetes provider is refused without naming a hidden field', async () => {
+  const user = userEvent.setup();
+  render(<NurseryPage />);
+  await screen.findAllByRole('row');
+  await user.click(screen.getByRole('button', { name: 'Add provider' }));
+  await user.click(screen.getByRole('combobox', { name: 'Type' }));
+  await user.click(screen.getByRole('option', { name: 'Kubernetes' }));
+  await user.type(screen.getByLabelText('Name'), 'cluster');
+  await user.type(screen.getByLabelText('Key'), 'machineTypeMapping');
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+
+  expect(await screen.findByText('This provider type has no machine types.')).toBeInTheDocument();
+  expect(createProvider).not.toHaveBeenCalled();
+}, 30000);

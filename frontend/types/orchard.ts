@@ -140,7 +140,8 @@ export type ProviderTypeId =
   | 'aws-ec2'
   | 'azure-vm'
   | 'gcp-compute'
-  | 'container';
+  | 'container'
+  | 'kubernetes';
 
 export interface ProviderInstance {
   id: string;
