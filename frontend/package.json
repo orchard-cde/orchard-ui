@@ -16,7 +16,7 @@
     "@mui/material": "^7.3.9",
     "@mui/material-nextjs": "^9.6.0",
     "@orchard-cde/design": "https://github.com/orchard-cde/design/archive/refs/tags/v0.2.0.tar.gz",
-    "axios": "^1.22.0",
+    "axios": "^1.23.0",
     "geist": "^1.10.0",
     "lucide-react": "^1.94.0",
     "next": "^16.5.3",
