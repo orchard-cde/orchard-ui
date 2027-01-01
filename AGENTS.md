@@ -22,7 +22,7 @@ Constraints and conventions for contributors and AI agents working in orchard-ui
 orchard-ui is a **Gradle multi-project** with two modules:
 
 - **`:frontend`** (`frontend/`) — the Next.js static-export SPA. All the constraints below apply here.
-- **`:backend`** (`backend/`) — a Spring Boot service (package `dev.orchard.ui.backend`) that serves the
+- **`:backend`** (`backend/`) — a Spring Boot service (package `org.orchard.ui.backend`) that serves the
   embedded frontend and reverse-proxies `/api/**` (incl. SSE) to orchard core. Ships as a GraalVM native
   binary (`orchard-ui-backend`) that orchard `dev-server start` downloads and runs.
 
@@ -38,7 +38,7 @@ edge runtime, and `next/image` optimization. New routes that need any of those h
 Before reaching for them, reconsider whether the feature can be done:
 - Client-side (React state, axios, SSE) — the existing pattern,
 - In the orchard API (`/api/*`),
-- Or in the `:backend` module's serving/proxy layer (`backend/src/main/java/dev/orchard/ui/backend/`).
+- Or in the `:backend` module's serving/proxy layer (`backend/src/main/java/org/orchard/ui/backend/`).
 
 ## Hard constraints (frontend)
 

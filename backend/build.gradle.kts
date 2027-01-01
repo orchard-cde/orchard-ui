@@ -5,7 +5,7 @@ plugins {
     id("org.graalvm.buildtools.native") version "1.1.21"
 }
 
-group = "dev.orchard.ui"
+group = "org.orchard.ui"
 
 java {
     toolchain {
