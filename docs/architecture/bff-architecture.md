@@ -93,7 +93,7 @@ orchard-ui/
     app/ components/ lib/ types/  package.json  next.config.ts
   backend/                                 # :backend — Spring Boot 4.x, Java 25 GraalVM
     build.gradle.kts
-    src/main/java/dev/orchard/ui/backend/  # package dev.orchard.ui.backend
+    src/main/java/org/orchard/ui/backend/  # package org.orchard.ui.backend
     src/main/resources/application.yml
 ```
 
